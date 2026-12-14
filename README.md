@@ -1,4 +1,4 @@
-# MamaSignal (pilot build 0.4)
+# MamaSignal (pilot build 0.5)
 
 Pre-eclampsia early warning and referral for village health teams in Uganda.
 
@@ -9,7 +9,19 @@ Pre-eclampsia early warning and referral for village health teams in Uganda.
 
 It is **not yet approved for use with real patients**. See "Before field use" below.
 
-## What is new in 0.4
+## What is new in 0.5
+
+| Area | What changed |
+| --- | --- |
+| Updates keep data | Test builds are now signed with one fixed key (`app/mamasignal-dev.keystore`), so each new build installs over the last one and keeps every mother on the phone. Moving from 0.4 to 0.5 needs one last uninstall. This key is for pilot testing only; a Play Store release needs its own secret key. |
+| Edit her details | An **Edit details** button on her record corrects names, age, weeks pregnant, parish, phone, ID and eCHIS ID. Changing her age screens her again; changing her weeks moves her schedule. |
+| Search | A search box on the mothers list finds a woman by any part of her name or parish, by phone number (with or without 0 or +256) or by ID number. |
+| Weeks from her last period | In the weeks picker, **Use the date of her last period** opens a calendar. The app works out her weeks and days and her due date (280 days after the first day of her last period). |
+| Sample mothers | Settings → **Add sample mothers** fills the list with 5 women marked SAMPLE: green, a steady rise (yellow), red on her way to a facility, treated, and after birth. They are never sent to the server and never send an SMS. **Remove sample mothers** deletes them. |
+| Server online | `docs/HOSTING.md`: a step-by-step guide to running the server on Render with a disk, HTTPS, daily backups, logins and SMS. The server now keeps a daily backup copy for 14 days when `BACKUP_DIR` is set (`node src/cli.js backup` makes one by hand). |
+| Translation files | `tools/translations.py export` makes one Excel workbook per language for native speakers, with instructions and a check column; `tools/translations.py import` copies their work back into the app, skipping any line with broken placeholders. |
+
+## What was new in 0.4
 
 | Area | What changed |
 | --- | --- |
@@ -45,8 +57,8 @@ It is **not yet approved for use with real patients**. See "Before field use" be
 
 ## Tested so far
 
-- Core logic: 58 unit tests (names, phone numbers, ID documents, trimesters; alert rules, screening, schedule, Bluetooth decoding, strip colour reading, PIN lockout, phrase and screen translations, outcomes).
-- Server: 24 tests (names and ID documents in sync and FHIR, older phones still syncing, research export without IDs; sync, ownership checks, facility confirmations reaching phones, readiness updates, district summary, FHIR export, login lockout, database upgrade from 0.2, SMS queue and retries, Africa's Talking request format, automatic escalation, research export de-identification). The facility app and district dashboard were also run in a browser with sample data.
+- Core logic: 62 unit tests (last-period dating, search, sample patterns; names, phone numbers, ID documents, trimesters; alert rules, screening, schedule, Bluetooth decoding, strip colour reading, PIN lockout, phrase and screen translations, outcomes).
+- Server: 25 tests (daily backup; names and ID documents in sync and FHIR, older phones still syncing, research export without IDs; sync, ownership checks, facility confirmations reaching phones, readiness updates, district summary, FHIR export, login lockout, database upgrade from 0.2, SMS queue and retries, Africa's Talking request format, automatic escalation, research export de-identification). The facility app and district dashboard were also run in a browser with sample data.
 - Android screens: written and checked for syntax; every core function and text key they use was cross-checked. **Not yet compiled**: the GitHub build compiles them.
 
 ## Build and run
@@ -68,9 +80,9 @@ On the phone (debug build): Settings, server address `http://<laptop IP>:8080`, 
 Two sheets, both with English filled in and empty columns for `lg` (Luganda), `nyn` (Runyankole), `ach` (Acholi) and `sw` (Kiswahili):
 
 - `app/src/main/assets/translations.csv`: what is said to the mother (13 phrases). Recordings go in `app/src/main/assets/voice/<code>/<KEY>.mp3`.
-- `app/src/main/assets/ui_translations.csv`: the health worker's screens (226 lines, including risk factor and outcome names).
+- `app/src/main/assets/ui_translations.csv`: the health worker's screens (287 lines, including risk factor and outcome names).
 
-Native speakers fill them in; a clinician checks the medical wording. Keep `{0}`, `{1}` placeholders exactly as they are: a line whose placeholders differ from the English is ignored and English is shown instead. Settings shows how complete each language is. Alert reasons stay in English, and the treatment given is always stored in English so facilities and the district read the same words.
+Native speakers do not edit these files directly: `python3 tools/translations.py export translations/` makes an Excel workbook per language for them, and `python3 tools/translations.py import <returned files>` copies their work back (it needs `pip3 install openpyxl`). A clinician checks the medical wording. Keep `{0}`, `{1}` placeholders exactly as they are: a line whose placeholders differ from the English is ignored and English is shown instead. Settings shows how complete each language is. Alert reasons stay in English, and the treatment given is always stored in English so facilities and the district read the same words.
 
 ## Alert rules (need clinical sign-off)
 

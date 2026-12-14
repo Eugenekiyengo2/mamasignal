@@ -111,7 +111,10 @@ fun App(vm: AppViewModel) {
         composable("settings") { SettingsScreen(vm, onBack = { nav.popBackStack() }) }
         composable("mother/{id}", idArg) { e ->
             val id = e.arguments!!.getLong("id")
-            MotherScreen(vm, id, onBack = { nav.popBackStack() }, onCheck = { nav.navigate("check/$id") }, onReferral = { nav.navigate("referral/$it") })
+            MotherScreen(vm, id, onBack = { nav.popBackStack() }, onCheck = { nav.navigate("check/$id") }, onReferral = { nav.navigate("referral/$it") }, onEdit = { nav.navigate("edit/$id") })
+        }
+        composable("edit/{id}", idArg) { e ->
+            EditMotherScreen(vm, e.arguments!!.getLong("id"), onDone = { nav.popBackStack() })
         }
         composable("check/{id}", idArg) { e ->
             val id = e.arguments!!.getLong("id")

@@ -53,6 +53,14 @@ enum class Ui(val en: String) {
     NIN_LOOKS_MALE("This NIN starts with CM, which is used for men. Check her card. Tap save again to keep it."),
     ID_ALREADY_REGISTERED("{0} is already registered with this ID number. Open her record instead of registering her twice."),
     ID_NONE_HELP("She can still be registered and cared for without an ID."), ID_SHOWN("{0}: {1}"), PHONE_SHOWN("Phone: {0}"),
+    // Build 0.5: search, editing, last period dating, sample mothers
+    SEARCH_MOTHERS("Search by name, phone or ID"), NO_MATCHES("No mother matches “{0}”."), CLEAR("Clear"),
+    EDIT_DETAILS("Edit details"), SAVE_CHANGES("Save changes"), WEEKS_PREGNANT_NOW("Weeks pregnant now"),
+    USE_LAST_PERIOD("Use the date of her last period"), LAST_PERIOD_TITLE("First day of her last period"), OK("OK"),
+    LMP_RESULT("{0} weeks and {1} days pregnant · due {2}"), LMP_OUT_OF_RANGE("That date gives {0} weeks. Check it: the app accepts 4 to 42 weeks."),
+    DEMO_TITLE("Sample mothers for demonstrations"),
+    DEMO_HELP("Adds 5 sample mothers (green, yellow, red on her way, treated, after birth) to show how the app works. They are marked SAMPLE, are never sent to the server and never send an SMS."),
+    LOAD_DEMO("Add sample mothers"), REMOVE_DEMO("Remove sample mothers"), DEMO_IN_LIST("{0} sample mothers are in the list."), SAMPLE_TAG("SAMPLE"),
     // Mother record
     AGE_YEARS("{0} years"), GAVE_BIRTH_DAYS_AGO("gave birth {0} days ago"), WEEKS_PREGNANT_N("{0} weeks pregnant"),
     STATUS_REFERRAL_OPEN("Red: referral in progress"), STATUS_TREATED("Treated: follow the facility plan"), STATUS_RED("Red: refer now"),

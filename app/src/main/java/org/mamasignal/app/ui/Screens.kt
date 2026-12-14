@@ -50,6 +50,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -74,6 +75,7 @@ import org.mamasignal.core.Gestation
 import org.mamasignal.core.IdCheck
 import org.mamasignal.core.IdNumber
 import org.mamasignal.core.IdType
+import org.mamasignal.core.MotherSearch
 import org.mamasignal.core.PersonName
 import org.mamasignal.core.Phone
 import org.mamasignal.core.PhoneCheck
@@ -211,7 +213,11 @@ fun SignInScreen(vm: AppViewModel) {
 
 @Composable
 fun MothersScreen(vm: AppViewModel, onOpen: (Long) -> Unit, onRegister: () -> Unit, onFacilities: () -> Unit, onSettings: () -> Unit) {
-    val list by vm.summaries.collectAsStateWithLifecycle()
+    val all by vm.summaries.collectAsStateWithLifecycle()
+    var query by rememberSaveable { mutableStateOf("") }
+    val list = remember(all, query) {
+        all.filter { s -> MotherSearch.matches(query, s.mother.name, s.mother.parish, s.mother.phone, s.mother.idNumber, s.mother.echisId) }
+    }
     Scaffold(topBar = {
         Bar(t(Ui.APP_NAME), actions = {
             TextButton(onClick = onFacilities) { Text(t(Ui.FACILITIES)) }
@@ -223,14 +229,21 @@ fun MothersScreen(vm: AppViewModel, onOpen: (Long) -> Unit, onRegister: () -> Un
                 Text(t(Ui.WORKER_ROLE, vm.pins.worker?.name ?: ""), color = muted)
                 Text(t(Ui.MY_MOTHERS), fontSize = 26.sp, fontWeight = FontWeight.Bold)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 8.dp)) {
-                    Pill(t(Ui.COUNT_RED, list.count { it.level == AlertLevel.RED }), Red, AlertLevel.RED.tint())
-                    Pill(t(Ui.COUNT_YELLOW, list.count { it.level == AlertLevel.YELLOW }), Amber, AlertLevel.YELLOW.tint())
-                    Pill(t(Ui.COUNT_GREEN, list.count { it.level == AlertLevel.GREEN }), Green, AlertLevel.GREEN.tint())
-                    Pill(t(Ui.COUNT_OVERDUE, list.count { it.overdue }), Berry, Blush)
+                    Pill(t(Ui.COUNT_RED, all.count { it.level == AlertLevel.RED }), Red, AlertLevel.RED.tint())
+                    Pill(t(Ui.COUNT_YELLOW, all.count { it.level == AlertLevel.YELLOW }), Amber, AlertLevel.YELLOW.tint())
+                    Pill(t(Ui.COUNT_GREEN, all.count { it.level == AlertLevel.GREEN }), Green, AlertLevel.GREEN.tint())
+                    Pill(t(Ui.COUNT_OVERDUE, all.count { it.overdue }), Berry, Blush)
                 }
                 Button(onClick = onRegister, modifier = Modifier.fillMaxWidth().height(50.dp)) { Text(t(Ui.REGISTER_MOTHER)) }
+                if (all.isNotEmpty()) OutlinedTextField(
+                    query, { query = it.take(40) },
+                    label = { Text(t(Ui.SEARCH_MOTHERS)) }, singleLine = true,
+                    trailingIcon = { if (query.isNotEmpty()) TextButton(onClick = { query = "" }) { Text(t(Ui.CLEAR)) } },
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                )
             }
-            if (list.isEmpty()) item { Text(t(Ui.NO_MOTHERS), modifier = Modifier.padding(top = 24.dp)) }
+            if (all.isEmpty()) item { Text(t(Ui.NO_MOTHERS), modifier = Modifier.padding(top = 24.dp)) }
+            else if (list.isEmpty()) item { Text(t(Ui.NO_MATCHES, query.trim()), modifier = Modifier.padding(top = 16.dp)) }
             items(list, key = { it.mother.id }) { s ->
                 OutlinedCard(onClick = { onOpen(s.mother.id) }, modifier = Modifier.fillMaxWidth()) {
                     Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -242,6 +255,7 @@ fun MothersScreen(vm: AppViewModel, onOpen: (Long) -> Unit, onRegister: () -> Un
                             Text("$stage · ${s.mother.parish}$next", fontSize = 14.sp, color = muted)
                         }
                         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            if (s.mother.demo) Pill(t(Ui.SAMPLE_TAG), Berry, Blush)
                             if (s.mother.highRisk) Pill(t(Ui.HIGH_RISK_TAG), Red, AlertLevel.RED.tint())
                             if (s.overdue) Pill(t(Ui.OVERDUE_TAG), Amber, AlertLevel.YELLOW.tint())
                         }
@@ -259,17 +273,7 @@ private val TICKABLE = RiskFactor.entries.filter { it != RiskFactor.TEENAGER && 
 @Composable
 fun RegisterScreen(vm: AppViewModel, onBack: () -> Unit, onOpen: (Long) -> Unit, onCheck: (Long) -> Unit) {
     val scope = rememberCoroutineScope()
-    var first by remember { mutableStateOf("") }
-    var surname by remember { mutableStateOf("") }
-    var age by remember { mutableStateOf<Int?>(null) }
-    var weeks by remember { mutableStateOf<Int?>(null) }
-    var parish by remember { mutableStateOf("") }
-    var country by remember { mutableStateOf(Country.UGANDA) }
-    var phone by remember { mutableStateOf("") }
-    var echis by remember { mutableStateOf("") }
-    var idType by remember { mutableStateOf<IdType?>(null) }
-    var idNumber by remember { mutableStateOf("") }
-    var ninWarned by remember { mutableStateOf(false) }
+    val form = remember { MotherForm() }
     var ticked by remember { mutableStateOf(setOf<RiskFactor>()) }
     var error by remember { mutableStateOf<String?>(null) }
     var result by remember { mutableStateOf<Pair<Long, ScreeningResult>?>(null) }
@@ -297,17 +301,7 @@ fun RegisterScreen(vm: AppViewModel, onBack: () -> Unit, onOpen: (Long) -> Unit,
                     Button(onClick = { onCheck(id) }, modifier = Modifier.weight(1f)) { Text(t(Ui.FIRST_CHECK_NOW)) }
                 }
             } else {
-                NameFields(first, { first = it }, surname, { surname = it })
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    AgePicker(age, { age = it }, Modifier.weight(1f))
-                    WeeksPicker(weeks, { weeks = it }, Modifier.weight(1.4f))
-                }
-                weeks?.let { w -> Note(stageText(w)) }
-                OutlinedTextField(parish, { parish = it }, label = { Text(t(Ui.PARISH)) }, singleLine = true, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words), modifier = Modifier.fillMaxWidth())
-                PhoneField(t(Ui.HER_PHONE), country, { country = it }, phone, { phone = it })
-                IdDocumentFields(idType, { idType = it; ninWarned = false }, idNumber, { idNumber = it; ninWarned = false })
-                OutlinedTextField(echis, { echis = it.take(64) }, label = { Text(t(Ui.ECHIS_ID)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                Note(t(Ui.ECHIS_ID_HELP))
+                MotherFormFields(form)
                 Section(t(Ui.RISK_SCREENING))
                 Note(t(Ui.TICK_ALL))
                 TICKABLE.forEach { f ->
@@ -318,35 +312,14 @@ fun RegisterScreen(vm: AppViewModel, onBack: () -> Unit, onOpen: (Long) -> Unit,
                 }
                 error?.let { Text(it, color = Red) }
                 Button(onClick = {
-                    val a = age
-                    val w = weeks
-                    val phoneCheck: PhoneCheck = Phone.check(country, phone)
-                    val type = idType
-                    val idCheck: IdCheck? = type?.let { IdNumber.check(it, idNumber) }
-                    error = when {
-                        first.isBlank() -> t(Ui.ENTER_FIRST_NAME)
-                        surname.isBlank() -> t(Ui.ENTER_SURNAME)
-                        !PersonName.isValid(first) || !PersonName.isValid(surname) -> t(Ui.NAME_LETTERS_ONLY)
-                        !AgeRange.valid(a) -> t(Ui.ENTER_AGE)
-                        !Gestation.valid(w) -> t(Ui.ENTER_WEEKS)
-                        parish.isBlank() -> t(Ui.ENTER_PARISH)
-                        phoneCheck != PhoneCheck.Empty -> phoneProblem(country, phoneCheck)
-                        else -> null
-                    } ?: when (idCheck) {
-                        null -> t(Ui.CHOOSE_ID_TYPE)
-                        IdCheck.Empty -> t(Ui.ENTER_ID_NUMBER)
-                        IdCheck.BadNin -> t(Ui.BAD_NIN)
-                        IdCheck.BadPassport -> t(Ui.BAD_PASSPORT)
-                        IdCheck.BadRefugee -> t(Ui.BAD_REFUGEE)
-                        is IdCheck.Ok -> if (type == IdType.NATIONAL_ID && !ninWarned && IdNumber.ninLooksMale(idNumber)) { ninWarned = true; t(Ui.NIN_LOOKS_MALE) } else null
-                    }
-                    if (error == null && a != null && w != null && type != null) {
-                        val savedPhone = (phoneCheck as? PhoneCheck.Ok)?.e164
-                        val number = (idCheck as? IdCheck.Ok)?.number
-                        scope.launch {
-                            val twin = vm.repo.findByIdNumber(type, number)
+                    error = form.problem()
+                    if (error == null) {
+                        val c = form.checked()
+                        val w = c.weeks
+                        if (w != null) scope.launch {
+                            val twin = vm.repo.findByIdNumber(c.idType, c.idNumber)
                             if (twin != null) error = t(Ui.ID_ALREADY_REGISTERED, twin.name)
-                            else result = vm.repo.register(first, surname, a, parish, savedPhone, w, ticked, echis, type, number)
+                            else result = vm.repo.register(form.first, form.surname, c.age, form.parish, c.phone, w, ticked, form.echis, c.idType, c.idNumber)
                         }
                     }
                 }, modifier = Modifier.fillMaxWidth().height(50.dp)) { Text(t(Ui.SAVE_AND_SCREEN)) }
@@ -355,10 +328,43 @@ fun RegisterScreen(vm: AppViewModel, onBack: () -> Unit, onOpen: (Long) -> Unit,
     }
 }
 
+// ---------- Edit her details ----------
+
+@Composable
+fun EditMotherScreen(vm: AppViewModel, id: Long, onDone: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    val mother by remember(id) { vm.repo.mother(id) }.collectAsStateWithLifecycle(null)
+    val m = mother ?: return
+    val now = remember { System.currentTimeMillis() }
+    val pregnant = m.deliveredAt == null
+    val form = remember(m.id) { MotherForm(m, if (pregnant) m.gestationalWeeksAt(now).coerceIn(Gestation.MIN, Gestation.MAX) else null) }
+    var error by remember { mutableStateOf<String?>(null) }
+    Scaffold(topBar = { Bar(t(Ui.EDIT_DETAILS), onDone) }) { pad ->
+        Column(Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            MotherFormFields(form, showWeeks = pregnant, weeksLabel = t(Ui.WEEKS_PREGNANT_NOW))
+            error?.let { Text(it, color = Red) }
+            Button(onClick = {
+                error = form.problem(needWeeks = pregnant)
+                if (error == null) {
+                    val c = form.checked()
+                    scope.launch {
+                        val twin = vm.repo.findByIdNumber(c.idType, c.idNumber)
+                        if (twin != null && twin.id != m.id) error = t(Ui.ID_ALREADY_REGISTERED, twin.name)
+                        else {
+                            vm.repo.updateDetails(m.id, form.first, form.surname, c.age, c.weeks, form.parish, c.phone, form.echis, c.idType, c.idNumber)
+                            onDone()
+                        }
+                    }
+                }
+            }, modifier = Modifier.fillMaxWidth().height(50.dp)) { Text(t(Ui.SAVE_CHANGES)) }
+        }
+    }
+}
+
 // ---------- Mother record ----------
 
 @Composable
-fun MotherScreen(vm: AppViewModel, id: Long, onBack: () -> Unit, onCheck: () -> Unit, onReferral: (Long) -> Unit) {
+fun MotherScreen(vm: AppViewModel, id: Long, onBack: () -> Unit, onCheck: () -> Unit, onReferral: (Long) -> Unit, onEdit: () -> Unit) {
     val scope = rememberCoroutineScope()
     val mother by remember(id) { vm.repo.mother(id) }.collectAsStateWithLifecycle(null)
     val readings by remember(id) { vm.repo.readingsFor(id) }.collectAsStateWithLifecycle(emptyList())
@@ -368,8 +374,9 @@ fun MotherScreen(vm: AppViewModel, id: Long, onBack: () -> Unit, onCheck: () -> 
     val s = AppViewModel.summarise(m, readings, referrals.filter { it.motherId == id }, System.currentTimeMillis())
     val outcomes = Outcome.parse(m.outcomes)
 
-    Scaffold(topBar = { Bar(m.name, onBack) }) { pad ->
+    Scaffold(topBar = { Bar(m.name, onBack, actions = { TextButton(onClick = onEdit) { Text(t(Ui.EDIT_DETAILS)) } }) }) { pad ->
         Column(Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (m.demo) Pill(t(Ui.SAMPLE_TAG), Berry, Blush)
             val stage = s.daysSinceBirth?.let { t(Ui.GAVE_BIRTH_DAYS_AGO, it) } ?: t(Ui.WEEKS_PREGNANT_N, s.gestationalWeeksNow)
             Text("${t(Ui.AGE_YEARS, m.ageYears)} · ${m.parish} · $stage", color = muted)
             m.echisId?.let { Note(t(Ui.ECHIS_ID_SHOWN, it)) }
@@ -865,6 +872,16 @@ fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit) {
             val last = vm.sync.lastSyncAt
             Note(if (last > 0) t(Ui.LAST_SYNCED, "${fmtDate(last)} ${fmtTime(last)}") else t(Ui.NOT_SYNCED))
             vm.sync.lastError?.let { Note(t(Ui.LAST_PROBLEM, it), Amber) }
+
+            Section(t(Ui.DEMO_TITLE))
+            Note(t(Ui.DEMO_HELP))
+            val demoCount by vm.repo.demoCount.collectAsStateWithLifecycle(0)
+            val demoScope = rememberCoroutineScope()
+            if (demoCount > 0) Text(t(Ui.DEMO_IN_LIST, demoCount), color = Berry, fontWeight = FontWeight.SemiBold)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Button(onClick = { demoScope.launch { vm.repo.loadDemo() } }, modifier = Modifier.weight(1f)) { Text(t(Ui.LOAD_DEMO)) }
+                OutlinedButton(enabled = demoCount > 0, onClick = { demoScope.launch { vm.repo.removeDemo() } }, modifier = Modifier.weight(1f)) { Text(t(Ui.REMOVE_DEMO)) }
+            }
 
             Section(t(Ui.SECURITY))
             Text(t(Ui.SECURITY_TEXT), fontSize = 14.sp)

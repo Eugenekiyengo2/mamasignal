@@ -53,6 +53,8 @@ data class MotherEntity(
     val idType: String? = null,
     /** Upper case, no spaces; null when she has no ID. */
     val idNumber: String? = null,
+    /** Sample mother for demonstrations: never synced, never sends SMS, removed with "Remove sample mothers". */
+    val demo: Boolean = false,
     /** Comma-separated core Outcome names. */
     val outcomes: String? = null,
     val outcomeRecordedAt: Long? = null,
@@ -197,9 +199,15 @@ interface MamaDao {
     @Query("SELECT * FROM outbox ORDER BY createdAt DESC LIMIT 50") fun outbox(): Flow<List<OutboxEntity>>
 
     // ----- sync -----
-    @Query("SELECT * FROM mothers WHERE dirty = 1") suspend fun dirtyMothers(): List<MotherEntity>
-    @Query("SELECT * FROM readings WHERE dirty = 1") suspend fun dirtyReadings(): List<ReadingEntity>
-    @Query("SELECT * FROM referrals WHERE dirty = 1") suspend fun dirtyReferrals(): List<ReferralEntity>
+    @Query("SELECT * FROM mothers WHERE dirty = 1 AND demo = 0") suspend fun dirtyMothers(): List<MotherEntity>
+    @Query("SELECT * FROM readings WHERE dirty = 1 AND motherId NOT IN (SELECT id FROM mothers WHERE demo = 1)") suspend fun dirtyReadings(): List<ReadingEntity>
+    @Query("SELECT * FROM referrals WHERE dirty = 1 AND motherId NOT IN (SELECT id FROM mothers WHERE demo = 1)") suspend fun dirtyReferrals(): List<ReferralEntity>
+
+    // ----- sample mothers for demonstrations -----
+    @Query("SELECT COUNT(*) FROM mothers WHERE demo = 1") fun demoCount(): Flow<Int>
+    @Query("DELETE FROM referrals WHERE motherId IN (SELECT id FROM mothers WHERE demo = 1)") suspend fun deleteDemoReferrals()
+    @Query("DELETE FROM readings WHERE motherId IN (SELECT id FROM mothers WHERE demo = 1)") suspend fun deleteDemoReadings()
+    @Query("DELETE FROM mothers WHERE demo = 1") suspend fun deleteDemoMothers()
     @Query("SELECT * FROM mothers") suspend fun allMothers(): List<MotherEntity>
     @Query("SELECT id, uuid FROM readings") suspend fun readingUuids(): List<IdUuid>
     @Query("UPDATE mothers SET dirty = 0 WHERE uuid = :uuid AND updatedAt <= :sentUpdatedAt") suspend fun markMotherClean(uuid: String, sentUpdatedAt: Long)
@@ -211,7 +219,7 @@ data class IdUuid(val id: Long, val uuid: String)
 
 @Database(
     entities = [MotherEntity::class, ReadingEntity::class, FacilityEntity::class, ReferralEntity::class, OutboxEntity::class],
-    version = 4,
+    version = 5,
     exportSchema = true,
 )
 abstract class MamaDatabase : RoomDatabase() {
@@ -232,7 +240,7 @@ abstract class MamaDatabase : RoomDatabase() {
             val factory = SupportOpenHelperFactory(KeyVault(context).databasePassphrase())
             return Room.databaseBuilder(context, MamaDatabase::class.java, NAME)
                 .openHelperFactory(factory)
-                .addMigrations(MIGRATION_2_3, MIGRATION_3_4)
+                .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                 .addCallback(object : Callback() {
                     override fun onCreate(db: SupportSQLiteDatabase) {
                         // SAMPLE facilities so the app works before the first sync. The server's list replaces them.
@@ -248,6 +256,13 @@ abstract class MamaDatabase : RoomDatabase() {
         }
 
         /** Build 0.3: eCHIS client ID and pregnancy outcome. */
+        /** Build 0.5: sample mothers for demonstrations. */
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE mothers ADD COLUMN demo INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
         /** Build 0.4: first name and surname, identity document. Existing names are split at the first space. */
         val MIGRATION_3_4 = object : Migration(3, 4) {
             override fun migrate(db: SupportSQLiteDatabase) {

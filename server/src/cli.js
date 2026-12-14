@@ -4,7 +4,7 @@
 //   add-facility  --id f1 --name "Hillside HC III" --phone 0700000001 --km 6 --pin 4821
 //   add-district-user --username dho --password "a long passphrase"
 //   demo          creates sample facilities, a district login and one device, and prints them
-import { openDb } from './db.js';
+import { backupDb, openDb } from './db.js';
 import { hashSecret, hashToken, newToken } from './auth.js';
 import { researchCsv } from './research.js';
 
@@ -51,5 +51,11 @@ switch (cmd) {
     console.log(`  phone device token: ${token}`);
     break;
   }
-  default: console.log('Commands: add-device, revoke-device, add-facility, add-district-user, research-export, outbox, demo');
+  case 'backup': {
+    const dir = a.dir ?? process.env.BACKUP_DIR;
+    if (!dir) { console.error('Give --dir or set BACKUP_DIR'); process.exit(1); }
+    console.log(backupDb(db, dir, { keep: 365 }) ?? 'Today\'s backup already exists');
+    break;
+  }
+  default: console.log('Commands: add-device, revoke-device, add-facility, add-district-user, research-export, outbox, backup, demo');
 }

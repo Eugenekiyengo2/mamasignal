@@ -84,3 +84,50 @@ class IdentityTest {
         assertTrue(Gestation.valid(Gestation.DEFAULT)); assertFalse(Gestation.valid(3)); assertFalse(Gestation.valid(43))
     }
 }
+
+class Build05Test {
+    private val day = 24L * 60 * 60 * 1000
+
+    @Test fun lastPeriodGivesWeeksDaysAndDueDate() {
+        val now = 20_000 * day + 5 * 60 * 60 * 1000 // mid-morning
+        val d = Dating.fromLmp(now - (16 * 7 + 3) * day, now)!!
+        assertEquals(16, d.weeks); assertEquals(3, d.days); assertTrue(d.inRange)
+        assertEquals((20_000 - 115 + 280) * day, d.dueMillis)
+        assertEquals(null, Dating.fromLmp(now + day, now))
+        assertFalse(Dating.fromLmp(now - 50 * 7 * day, now)!!.inRange)
+        assertFalse(Dating.fromLmp(now - 2 * 7 * day, now)!!.inRange)
+    }
+
+    @Test fun correctingWeeksMovesTheRegistrationWeeks() {
+        val reg = 1_000 * day
+        assertEquals(20, Dating.weeksAtRegistration(24, reg, reg + 4 * 7 * day))
+        assertEquals(24, Dating.weeksAtRegistration(24, reg, reg + 2 * day))
+    }
+
+    @Test fun searchFindsByNameParishPhoneAndId() {
+        fun m(q: String) = MotherSearch.matches(q, "Rose Namatovu", "Kituntu", "+256772123456", "CF12345678ABCD", "ECHIS-77")
+        assertTrue(m("")); assertTrue(m("rose")); assertTrue(m("namatovu rose")); assertTrue(m("NAMA")); assertTrue(m("kitun"))
+        assertTrue(m("0772 123")); assertTrue(m("772123456")); assertTrue(m("+256772"))
+        assertTrue(m("cf1234")); assertTrue(m("5678abcd")); assertTrue(m("echis-77"))
+        assertFalse(m("Aisha")); assertFalse(m("0700")); assertFalse(m("12"))
+    }
+}
+
+class SamplePatternTest {
+    private fun last(bp: List<Pair<Int, Int>>, protein: Protein = Protein.NEGATIVE, symptoms: Set<Symptom> = emptySet()): AlertLevel {
+        val h = mutableListOf<Reading>(); var level = AlertLevel.GREEN
+        bp.forEachIndexed { i, (s, d) ->
+            val r = Reading(i * 21L * 86_400_000, 20 + i * 3, s, d, if (i == bp.size - 1) protein else Protein.NEGATIVE,
+                if (i == bp.size - 1) symptoms else emptySet(), false, ReadingSource.BLUETOOTH)
+            level = AlertEngine.assess(h, r).level; h += r
+        }
+        return level
+    }
+
+    @Test fun sampleMothersShowGreenYellowAndRed() {
+        assertEquals(AlertLevel.GREEN, last(listOf(112 to 72, 114 to 74, 110 to 70)))
+        assertEquals(AlertLevel.YELLOW, last(listOf(110 to 70, 118 to 76, 126 to 82, 134 to 86)))
+        assertEquals(AlertLevel.RED, last(listOf(124 to 80, 132 to 84, 152 to 98), Protein.TWO_PLUS, setOf(Symptom.SEVERE_HEADACHE)))
+        assertEquals(AlertLevel.RED, last(listOf(118 to 76, 128 to 84, 146 to 94), Protein.ONE_PLUS))
+    }
+}

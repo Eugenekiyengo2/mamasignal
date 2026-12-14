@@ -56,3 +56,21 @@ test('build 0.4: the research export never contains names, phone numbers or ID n
   const csv = researchCsv(db, 'salt');
   for (const secret of ['Rose', 'Namatovu', 'CF12345678ABCD', '772123456', 'NATIONAL_ID']) assert.ok(!csv.includes(secret), secret);
 });
+
+test('build 0.5: daily backup is a readable copy, written once a day, and old copies are pruned', async () => {
+  const { mkdtempSync, readdirSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const { backupDb } = await import('../src/db.js');
+  const { db, deviceId, now } = setup();
+  applySync(db, deviceId, { mothers: [mother(now)], readings: [], referrals: [] }, now);
+  const dir = mkdtempSync(join(tmpdir(), 'bk-'));
+  const day = 86_400_000;
+  const first = backupDb(db, dir, { keep: 3, now });
+  assert.ok(first);
+  assert.equal(backupDb(db, dir, { keep: 3, now }), null);
+  for (let i = 1; i <= 4; i++) backupDb(db, dir, { keep: 3, now: now + i * day });
+  assert.equal(readdirSync(dir).length, 3);
+  const copy = openDb(join(dir, readdirSync(dir).sort().at(-1)));
+  assert.equal(copy.prepare('SELECT first_name FROM mothers').get().first_name, 'Rose');
+});

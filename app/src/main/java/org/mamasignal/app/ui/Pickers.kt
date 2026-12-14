@@ -23,9 +23,15 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.SelectableDates
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -62,6 +68,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import org.mamasignal.core.AgeRange
 import org.mamasignal.core.Country
+import org.mamasignal.core.Dating
 import org.mamasignal.core.Gestation
 import org.mamasignal.core.IdType
 import org.mamasignal.core.Phone
@@ -235,16 +242,46 @@ fun stageText(w: Int) = when (Gestation.stage(w)) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun WeeksPicker(weeks: Int?, onWeeks: (Int) -> Unit, modifier: Modifier = Modifier) {
+fun WeeksPicker(weeks: Int?, onWeeks: (Int) -> Unit, modifier: Modifier = Modifier, label: String = t(Ui.WEEKS_PREGNANT)) {
     var open by remember { mutableStateOf(false) }
-    PickerField(t(Ui.WEEKS_PREGNANT), weeks?.let { t(Ui.WEEKS, it) + " · " + trimesterText(Gestation.trimester(it)).substringBefore(" ·") }, { open = true }, modifier)
+    PickerField(label, weeks?.let { t(Ui.WEEKS, it) + " · " + trimesterText(Gestation.trimester(it)).substringBefore(" ·") }, { open = true }, modifier)
     if (open) {
         var v by remember { mutableIntStateOf(weeks ?: Gestation.DEFAULT) }
+        var lmpOpen by remember { mutableStateOf(false) }
+        var lmpNote by remember { mutableStateOf<Pair<Boolean, String>?>(null) }
+        if (lmpOpen) {
+            val now = remember { System.currentTimeMillis() }
+            val picker = rememberDatePickerState(
+                initialSelectedDateMillis = now - (v * 7L) * 86_400_000L,
+                selectableDates = object : SelectableDates {
+                    override fun isSelectableDate(utcTimeMillis: Long) = utcTimeMillis <= now
+                },
+            )
+            DatePickerDialog(
+                onDismissRequest = { lmpOpen = false },
+                confirmButton = {
+                    TextButton(onClick = {
+                        val chosen = picker.selectedDateMillis
+                        val d = chosen?.let { Dating.fromLmp(it, now) }
+                        if (d != null) {
+                            if (d.inRange) {
+                                v = d.weeks
+                                lmpNote = true to t(Ui.LMP_RESULT, d.weeks, d.days, fmtDate(d.dueMillis))
+                            } else lmpNote = false to t(Ui.LMP_OUT_OF_RANGE, d.weeks)
+                        }
+                        lmpOpen = false
+                    }) { Text(t(Ui.OK)) }
+                },
+                dismissButton = { TextButton(onClick = { lmpOpen = false }) { Text(t(Ui.CANCEL)) } },
+            ) {
+                DatePicker(picker, title = { Text(t(Ui.LAST_PERIOD_TITLE), modifier = Modifier.padding(start = 24.dp, top = 16.dp)) })
+            }
+        }
         AlertDialog(
             onDismissRequest = { open = false },
             title = { Text(t(Ui.HOW_MANY_WEEKS)) },
             text = {
-                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
                     // Jump straight to a trimester, then fine-tune on the wheel.
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally), modifier = Modifier.fillMaxWidth()) {
                         Trimester.entries.forEach { tr ->
@@ -259,6 +296,8 @@ fun WeeksPicker(weeks: Int?, onWeeks: (Int) -> Unit, modifier: Modifier = Modifi
                     Text(trimesterText(Gestation.trimester(v)), color = Berry, fontWeight = FontWeight.Bold)
                     Text(t(Ui.ABOUT_MONTHS, Gestation.months(v), Gestation.weeksToDue(v)))
                     Text(stageText(v), color = if (Gestation.stage(v) == Gestation.Stage.OVERDUE) Red else MaterialTheme.colorScheme.onSurface)
+                    OutlinedButton(onClick = { lmpOpen = true }, modifier = Modifier.fillMaxWidth()) { Text(t(Ui.USE_LAST_PERIOD)) }
+                    lmpNote?.let { (ok, text) -> Text(text, color = if (ok) Green else Red, fontWeight = FontWeight.SemiBold) }
                     Note(t(Ui.WEEKS_UNSURE))
                 }
             },

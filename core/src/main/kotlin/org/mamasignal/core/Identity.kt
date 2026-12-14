@@ -177,3 +177,52 @@ object Gestation {
         else -> Stage.OVERDUE
     }
 }
+
+// ---------- Dating from the last menstrual period ----------
+
+/** [weeks] and [days] pregnant on the day asked; [dueMillis] is 280 days after the first day of the last period. */
+data class LmpDating(val weeks: Int, val days: Int, val dueMillis: Long) {
+    val inRange: Boolean get() = Gestation.valid(weeks)
+}
+
+object Dating {
+    private const val DAY = 24L * 60 * 60 * 1000
+
+    /** Null when the date is in the future. Uses whole days, so the time of day does not matter. */
+    fun fromLmp(lmpMillis: Long, nowMillis: Long): LmpDating? {
+        val daysSince = Math.floorDiv(nowMillis, DAY) - Math.floorDiv(lmpMillis, DAY)
+        if (daysSince < 0) return null
+        return LmpDating((daysSince / 7).toInt(), (daysSince % 7).toInt(), Math.floorDiv(lmpMillis, DAY) * DAY + 280 * DAY)
+    }
+
+    /** The weeks she was at registration, given how many weeks she is now: used when a health worker corrects her weeks. */
+    fun weeksAtRegistration(weeksNow: Int, registeredAt: Long, nowMillis: Long): Int =
+        weeksNow - ((nowMillis - registeredAt) / (7 * DAY)).toInt()
+}
+
+// ---------- Searching the mothers list ----------
+
+object MotherSearch {
+    /**
+     * True when [query] matches her name (any order, any case, part of a word), parish, phone number
+     * (3 or more digits, with or without the leading 0 or country code), ID number or eCHIS ID.
+     */
+    fun matches(query: String, name: String, parish: String, phone: String?, idNumber: String?, echisId: String?): Boolean {
+        val q = query.trim()
+        if (q.isEmpty()) return true
+        val words = q.lowercase().split(Regex("\\s+"))
+        val text = "$name $parish".lowercase()
+        if (words.all { text.contains(it) }) return true
+        val digits = q.filter { it.isDigit() }
+        if (digits.length >= 3 && digits.length == q.count { !it.isWhitespace() && it != '-' && it != '+' }) {
+            val p = phone?.filter { it.isDigit() }.orEmpty()
+            if (p.contains(digits) || p.contains(digits.removePrefix("0"))) return true
+        }
+        val compact = IdNumber.normalise(q)
+        if (compact.length >= 3) {
+            if (idNumber?.contains(compact) == true) return true
+            if (echisId?.uppercase()?.contains(compact) == true) return true
+        }
+        return false
+    }
+}

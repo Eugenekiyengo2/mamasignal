@@ -1,4 +1,6 @@
 import { DatabaseSync } from 'node:sqlite';
+import { existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
 
 const SCHEMA = `
 PRAGMA foreign_keys = ON;
@@ -100,4 +102,19 @@ export function referralStatus(r) {
   if (r.escalated_at) return 'ESCALATED';
   if (r.alert_sent_at) return 'ALERTED';
   return 'CREATED';
+}
+
+/**
+ * Writes a consistent copy of the database to BACKUP_DIR once a day (mamasignal-YYYY-MM-DD.db) and keeps the
+ * newest [keep] copies. Safe while the server is running. Returns the file written, or null if today's exists.
+ */
+export function backupDb(db, dir, { keep = 14, now = Date.now() } = {}) {
+  mkdirSync(dir, { recursive: true });
+  const day = new Date(now).toISOString().slice(0, 10);
+  const file = join(dir, `mamasignal-${day}.db`);
+  if (existsSync(file)) return null;
+  db.exec(`VACUUM INTO '${file.replace(/'/g, "''")}'`);
+  const old = readdirSync(dir).filter((f) => /^mamasignal-\d{4}-\d{2}-\d{2}\.db$/.test(f)).sort().reverse().slice(keep);
+  for (const f of old) rmSync(join(dir, f));
+  return file;
 }
