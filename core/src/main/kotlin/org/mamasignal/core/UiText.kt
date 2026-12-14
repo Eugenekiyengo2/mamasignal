@@ -1,0 +1,196 @@
+package org.mamasignal.core
+
+/**
+ * Every piece of text on the health worker's screens. Translations live in ui_translations.csv (same layout as
+ * translations.csv). {0}, {1} … are filled in by the app; a translation must keep the same placeholders, or the app
+ * uses English for that line.
+ */
+enum class Ui(val en: String) {
+    // General
+    APP_NAME("MamaSignal"), BACK("Back"), CANCEL("Cancel"), SAVE("Save"), YES("Yes"), NO("No"), PLAY("Play"), PLAY_ALOUD("Play aloud"),
+    // Setup and sign-in
+    SETUP_TITLE("Set up this phone"), SETUP_INTRO("Enter the details of the village health worker who will use it."),
+    WORKER_ID("Health worker ID"), YOUR_NAME("Your name"), YOUR_PHONE("Your phone number"), SUPERVISOR_PHONE("Supervisor's phone number"),
+    CHOOSE_PIN("Choose a 4-digit PIN"), REPEAT_PIN("Repeat PIN"), FILL_EVERY_FIELD("Fill in every field."),
+    PIN_FOUR_DIGITS("The PIN must have 4 digits."), PINS_DIFFER("The two PINs do not match."), SAVE_AND_START("Save and start"),
+    SIGN_IN("Sign in"), ENTER_PIN("Enter your 4-digit PIN"), WRONG_PIN_TRIES_LEFT("Wrong PIN. {0} tries left before the app locks."),
+    WRONG_PIN("Wrong PIN."), LOCKED_MINUTES("Too many wrong PINs. Locked for {0} minutes."),
+    // Mothers list
+    FACILITIES("Facilities"), SETTINGS("Settings"), WORKER_ROLE("{0}, village health worker"), MY_MOTHERS("My mothers"),
+    COUNT_RED("{0} red"), COUNT_YELLOW("{0} yellow"), COUNT_GREEN("{0} green"), COUNT_OVERDUE("{0} overdue"),
+    REGISTER_MOTHER("Register a mother"), NO_MOTHERS("No mothers yet. Register the first one."),
+    DAY_AFTER_BIRTH("Day {0} after birth"), WEEKS("{0} weeks"), NEXT_CHECK("next check {0}"), HIGH_RISK_TAG("High risk"), OVERDUE_TAG("Overdue"),
+    // Registration
+    HIGH_RISK_TITLE("High risk of pre-eclampsia"), STANDARD_RISK_TITLE("Standard risk"), RISK_FACTORS_LIST("Risk factors: {0}"),
+    PREVENTION_ADVICE("Refer her to the health centre this week so a clinician can consider low-dose aspirin and calcium."),
+    HIGH_RISK_SCHEDULE("Checks every 2 weeks from 20 weeks."), STANDARD_SCHEDULE("Monthly checks. Screen again if anything changes."),
+    PREVENTION_RECORDED("Prevention referral recorded"), RECORD_PREVENTION("Record prevention referral"),
+    OPEN_RECORD("Open her record"), FIRST_CHECK_NOW("First check now"), FULL_NAME("Full name"), AGE("Age"), WEEKS_PREGNANT("Weeks pregnant"),
+    PARISH("Parish or village"), HER_PHONE("Her phone or family phone (optional)"), ECHIS_ID("eCHIS client ID (optional)"),
+    ECHIS_ID_HELP("If she is already registered in eCHIS, enter her client ID so the two records can be matched."),
+    RISK_SCREENING("Risk screening"), TICK_ALL("Tick all that apply. Age is checked for you."),
+    ENTER_NAME("Enter her name."), ENTER_AGE("Enter her age (10 to 55)."), ENTER_WEEKS("Enter weeks pregnant (4 to 42)."),
+    ENTER_PARISH("Enter her parish or village."), SAVE_AND_SCREEN("Save and screen"),
+    // Mother record
+    AGE_YEARS("{0} years"), GAVE_BIRTH_DAYS_AGO("gave birth {0} days ago"), WEEKS_PREGNANT_N("{0} weeks pregnant"),
+    STATUS_REFERRAL_OPEN("Red: referral in progress"), STATUS_TREATED("Treated: follow the facility plan"), STATUS_RED("Red: refer now"),
+    STATUS_YELLOW("Yellow: watch closely"), STATUS_GREEN("Green: on track"), LAST_CHECK("Last check {0}: {1}, urine {2}"),
+    FOLLOW_REFERRAL("Follow her referral"), AFTER_BIRTH_CHECK("After-birth check"), NEW_CHECK("New check-up"), RECORD_BIRTH("Record birth"),
+    NEXT_CHECK_DUE("Next check due {0}"), OVERDUE_SUFFIX("(overdue)"), BP_TREND("Blood pressure trend"), PREVENTION("Prevention"),
+    HIGH_RISK_FACTORS("High risk: {0}"), REFERRED_ASPIRIN_CALCIUM("Referred for aspirin and calcium"),
+    ASPIRIN_STARTED("Clinic started low-dose aspirin"), CALCIUM_STARTED("Clinic started calcium"),
+    NEVER_PRESCRIBES("The app never prescribes. A clinician decides on aspirin and calcium."),
+    STANDARD_RISK_NO_MEDICINE("Standard risk. No preventive medicine needed unless her risk changes."),
+    AFTER_BIRTH_CHECKS("After-birth checks"), AFTER_BIRTH_CHECKS_TEXT("Pre-eclampsia can start after birth. Checks on days 3, 7, 14, 28 and 42."),
+    CHECK_HISTORY("Check history"), AFTER_BIRTH("after birth"), URINE("urine {0}"), FROM_CUFF("Bluetooth cuff"), BY_HAND("Entered by hand"),
+    RECORD_BIRTH_TITLE("Record the birth"), RECORD_BIRTH_TEXT("After-birth checks will be scheduled for days 3, 7, 14, 28 and 42. Tick how the birth went; you can add to this later."),
+    OUTCOME("Outcome of the pregnancy"), RECORD_OUTCOME("Record outcome"), OUTCOME_NOT_RECORDED("Outcome not yet recorded"),
+    PICK_ONE_OUTCOME("Tick at least one."), ECHIS_ID_SHOWN("eCHIS ID: {0}"),
+    // Check-up
+    STEP_BP("Blood pressure"), STEP_URINE("Urine test"), STEP_DANGER("Danger signs"), STEP_RESULT("Result"),
+    CUFF_IDLE("Switch the cuff on, then connect."), CUFF_SCANNING("Looking for the cuff…"), CUFF_CONNECTING("Connecting to {0}…"),
+    CUFF_READY("Connected to {0}. Start the measurement on the cuff."), CONNECT_CUFF("Connect cuff"), SIMULATE_READING("Test build: simulate a 146/95 reading"),
+    MMHG("{0} mmHg"), RECEIVED_FROM_CUFF("Received from the cuff"), MANUAL_UNVERIFIED("Entered by hand: marked as unverified"),
+    CUFF_MOVEMENT("The cuff reported movement or an irregular pulse. Consider measuring again."),
+    CUFF_NOT_WORKING("Cuff not working? Enter the reading by hand"), NEXT_URINE("Next: urine test"),
+    STRIP_INSTRUCTIONS("Dip a protein strip in urine, wait 60 seconds, and compare the pad with the colour chart on the bottle."),
+    PHOTOGRAPH_STRIP("Photograph the strip pad"), PHOTO_TIPS("Hold the phone close so the pad fills the middle of the photo, in daylight, without flash."),
+    STRIP_TOO_DARK("Too dark. Move to better light and try again."), STRIP_GLARE("Too bright or shiny. Avoid direct sun and flash."),
+    STRIP_NOT_PAD("This does not look like the protein pad. Fill the middle of the photo with the pad."),
+    STRIP_SUGGESTION("The photo looks like {0} ({1}% sure). Check it against the chart and confirm."),
+    NEXT_DANGER("Next: danger signs"), ASK_EACH_QUESTION("Ask her each question, or tap Play to read it aloud in {0}."),
+    NOT_TRANSLATED("Not yet translated into {0}"), SEE_RESULT("See result"),
+    ACTION_RED("Start a referral now. She needs a facility that can treat severe pre-eclampsia today."),
+    ACTION_YELLOW("Refer her to the health centre within 24 hours to be assessed. Weekly checks from now on."),
+    ACTION_GREEN("No warning signs at this check."), RESULT_RED_TITLE("Red: refer now"), RESULT_YELLOW_TITLE("Yellow: refer within 24 hours"),
+    RESULT_GREEN_TITLE("Green: on track"), WHAT_TO_DO("What to do: {0}"), SAVE_AND_REFER("Save and refer"), SAVE_CHECK("Save check"),
+    ENTER_BY_HAND("Enter by hand"), MANUAL_WARNING("Readings typed by hand are marked as unverified. Use the cuff whenever you can."),
+    SYSTOLIC("Systolic (top number)"), DIASTOLIC("Diastolic (bottom number)"),
+    CHECK_NUMBERS("Check the numbers: the top number must be higher than the bottom one."), USE_READING("Use this reading"),
+    REASONS_IN_ENGLISH("Reasons are shown in English."),
+    // Referral
+    REFERRAL("Referral"), RED_ALERT("Red alert"), CHOOSE_FACILITY("Choose a facility"),
+    ONLY_READY_FACILITIES("Only facilities with magnesium sulfate, blood pressure medicine and a midwife on duty can be chosen."),
+    KM("{0} km"), HAS_MGSO4("Has magnesium sulfate"), NO_MGSO4("No magnesium sulfate"), HAS_BP_MEDICINE("BP medicine"), NO_BP_MEDICINE("No BP medicine"),
+    MIDWIFE_ON_DUTY("Midwife on duty"), NO_MIDWIFE("No midwife"), SEND_ALERT("Send alert to facility"), GOING_TO("Going to: {0}"),
+    FACILITY_PHONE("Facility phone: {0}"), PROGRESS("Progress"), ALERT_SENT("Alert sent to facility"), TRANSPORT_BOOKED("Transport booked"),
+    ARRIVED("Arrived at facility"), TREATMENT_CONFIRMED("Treatment confirmed"), ESCALATED_AT("Escalated to supervisor at {0}"),
+    FACILITY_CONFIRMED_ARRIVAL("Facility confirmed she arrived"), FACILITY_CONFIRMED_TREATMENT("Facility confirmed treatment"),
+    ALERT_SUPERVISOR("No confirmation: alert my supervisor"),
+    FACILITY_CONFIRMS_HELP("The facility confirms in the MamaSignal facility app, and it appears here at the next sync. If the facility confirms by phone instead, record it with the buttons above."),
+    TREATED("Treated"), CONFIRMED_BY_FACILITY("Confirmed by the facility"), RECORDED_BY_WORKER("Recorded by the health worker"),
+    WHAT_TREATMENT("What treatment did the facility give?"), TX_MGSO4("Magnesium sulfate given"), TX_BP("Blood pressure medicine given"),
+    TX_DELIVERY("Delivery planned or referred on"),
+    // Facility readiness
+    FACILITY_READINESS("Facility readiness"), READINESS_HELP("Update when a facility reports a change. Women are only sent to facilities with all three."),
+    MGSO4_IN_STOCK("Magnesium sulfate in stock"), BP_MEDICINE_IN_STOCK("Blood pressure medicine in stock"),
+    // Speaking to the mother
+    TELL_HER("Tell her"),
+    // Settings
+    LANGUAGE_FOR_WORKER("Language for these screens"), LANGUAGE_FOR_MOTHERS("Language for mothers"),
+    LANGUAGE_FOR_MOTHERS_HELP("Questions and advice for the mother are shown and read aloud in this language."),
+    LANGUAGE_READY("Ready"), PERCENT_TRANSLATED("{0}% translated"), SYNC_TITLE("Sync with the MamaSignal server"),
+    SYNC_HELP("Your supervisor gives you the server address and this phone's token."), SERVER_ADDRESS("Server address (https://…)"),
+    PHONE_TOKEN("Phone token"), PHONE_TOKEN_SAVED("Phone token (saved; enter to replace)"), ADDRESS_MUST_START("The address must start with https://"),
+    TOKEN_FORMAT("The token should be 64 letters and numbers."), SAVED("Saved."), SYNC_NOW("Sync now"), LAST_SYNCED("Last synced {0}"),
+    NOT_SYNCED("Not synced yet"), LAST_PROBLEM("Last problem: {0}"), SECURITY("Security"),
+    SECURITY_TEXT("All records on this phone are encrypted. The key is held in the phone's secure key store. Five wrong PINs lock the app, for longer each time."),
+    LOCK_NOW("Lock the app now"), SYNCING("Syncing…"), SYNC_OK("Synced: sent {0} records, {1} referral updates, {2} facility updates."),
+    SYNC_FAILED("Sync failed: {0}. The app will keep trying in the background."), SYNC_NOT_CONFIGURED("Enter the server address and this phone's token first."),
+    // Chart
+    TREND_NEEDS_TWO("The trend appears after two checks."), TREND_LEGEND("Top line: systolic. Bottom line: diastolic. Dashed lines mark 140 and 90."),
+    ;
+
+    val placeholders: Set<String> get() = PLACEHOLDER.findAll(en).map { it.value }.toSet()
+
+    companion object {
+        internal val PLACEHOLDER = Regex("\\{\\d}")
+    }
+}
+
+/** Ways a pregnancy can end, recorded at or after birth. Several can apply (e.g. pre-eclampsia diagnosed and a live birth). */
+enum class Outcome(val label: String) {
+    LIVE_BIRTH_WELL("Live birth, mother and baby well"),
+    PRE_ECLAMPSIA_DIAGNOSED("Pre-eclampsia diagnosed"),
+    ECLAMPSIA("Eclampsia (fits)"),
+    STILLBIRTH("Stillbirth"),
+    NEONATAL_DEATH("Newborn death"),
+    MATERNAL_DEATH("Maternal death"),
+    PREGNANCY_LOSS("Miscarriage or other pregnancy loss"),
+    MOVED_AWAY("Moved away or lost to follow-up");
+
+    companion object {
+        fun parse(csv: String?): Set<Outcome> =
+            csv.orEmpty().split(',').mapNotNull { n -> entries.find { it.name == n.trim() } }.toSet()
+        fun encode(set: Set<Outcome>): String = set.sortedBy { it.ordinal }.joinToString(",") { it.name }
+    }
+}
+
+class UiBook(
+    private val translations: Map<Language, Map<Ui, String>> = emptyMap(),
+    /** Translated names of risk factors (RF_<NAME>) and outcomes (OUT_<NAME>). */
+    private val labels: Map<Language, Map<String, String>> = emptyMap(),
+) {
+    fun label(f: RiskFactor, lang: Language): String = labels[lang]?.get("RF_${f.name}")?.takeIf { it.isNotBlank() } ?: f.label
+    fun label(o: Outcome, lang: Language): String = labels[lang]?.get("OUT_${o.name}")?.takeIf { it.isNotBlank() } ?: o.label
+
+
+    /** Text for [key] in [lang], with {0}, {1} … replaced by [args]. Falls back to English when missing or broken. */
+    fun get(key: Ui, lang: Language, vararg args: Any?): String {
+        val t = translations[lang]?.get(key)?.takeIf { it.isNotBlank() && placeholdersMatch(key, it) } ?: key.en
+        return fill(t, args)
+    }
+
+    fun coverage(lang: Language): Double =
+        if (lang == Language.ENGLISH) 1.0
+        else Ui.entries.count { k -> translations[lang]?.get(k)?.let { it.isNotBlank() && placeholdersMatch(k, it) } == true } / Ui.entries.size.toDouble()
+
+    /** Translations whose placeholders differ from English. These are ignored until fixed. */
+    fun problems(): List<Pair<Language, Ui>> = translations.flatMap { (lang, m) ->
+        m.filter { (k, v) -> v.isNotBlank() && !placeholdersMatch(k, v) }.map { lang to it.key }
+    }
+
+    private fun placeholdersMatch(k: Ui, text: String) = Ui.PLACEHOLDER.findAll(text).map { it.value }.toSet() == k.placeholders
+
+    companion object {
+        fun fill(template: String, args: Array<out Any?>): String =
+            Ui.PLACEHOLDER.replace(template) { m -> args.getOrNull(m.value[1].digitToInt())?.toString() ?: m.value }
+
+        fun fromCsv(csv: String): UiBook {
+            val rows = PhraseBook.parseCsv(csv)
+            if (rows.isEmpty()) return UiBook()
+            val langCols = rows.first().mapIndexedNotNull { i, h -> Language.entries.find { it.code == h.trim() }?.let { i to it } }
+            val map = mutableMapOf<Language, MutableMap<Ui, String>>()
+            val labels = mutableMapOf<Language, MutableMap<String, String>>()
+            rows.drop(1).forEach { row ->
+                val name = row.getOrNull(0)?.trim() ?: return@forEach
+                val key = Ui.entries.find { it.name == name }
+                val isLabel = LABEL_KEYS.contains(name)
+                if (key == null && !isLabel) return@forEach
+                langCols.forEach { (i, lang) ->
+                    val v = row.getOrNull(i)?.trim().orEmpty()
+                    if (v.isNotEmpty() && lang != Language.ENGLISH) {
+                        if (key != null) map.getOrPut(lang) { mutableMapOf() }[key] = v
+                        else labels.getOrPut(lang) { mutableMapOf() }[name] = v
+                    }
+                }
+            }
+            return UiBook(map, labels)
+        }
+
+        fun templateCsv(): String = buildString {
+            append("key,").append(Language.entries.joinToString(",") { it.code }).append('\n')
+            val rows = Ui.entries.map { it.name to it.en } +
+                RiskFactor.entries.map { "RF_${it.name}" to it.label } + Outcome.entries.map { "OUT_${it.name}" to it.label }
+            rows.forEach { (k, en) ->
+                append(k).append(",\"").append(en.replace("\"", "\"\"")).append('"')
+                repeat(Language.entries.size - 1) { append(',') }
+                append('\n')
+            }
+        }
+
+        private val LABEL_KEYS: Set<String> by lazy {
+            (RiskFactor.entries.map { "RF_${it.name}" } + Outcome.entries.map { "OUT_${it.name}" }).toSet()
+        }
+    }
+}

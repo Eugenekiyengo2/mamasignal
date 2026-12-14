@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MamaSignal facility</title>
+<style>
+:root{color-scheme:light;--berry:#8a1c4a;--blush:#fbe7ef;--ink:#1d1418;--mut:#6b5a61;--line:#ead7df;--g:#1f7f47;--r:#c81e2a;--rb:#fde4e5;--gb:#e6f4ec}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;font:16px/1.5 system-ui,sans-serif;color:var(--ink);background:#fff}
+header{background:var(--berry);color:#fff;padding:20px max(5vw,16px)}
+header h1{margin:0;font-size:28px}
+main{max-width:900px;margin:0 auto;padding:20px max(5vw,16px) 48px}
+button,input,select{font:inherit;font-size:16px;min-height:44px;border-radius:10px}
+button{border:0;background:var(--berry);color:#fff;padding:10px 16px;font-weight:600;cursor:pointer}
+button.ghost{background:#fff;color:var(--berry);border:1.5px solid var(--berry)}
+input,select{border:1.5px solid var(--line);padding:8px 10px;width:100%}
+label{display:grid;gap:4px;font-weight:600;margin:10px 0}
+.card{border:1.5px solid var(--line);border-radius:16px;padding:16px;margin:12px 0}
+.card.red{border-color:var(--r)}
+.mut{color:var(--mut)}.err{color:var(--r);font-weight:600}.ok{color:var(--g);font-weight:600}
+.toggles{display:flex;flex-wrap:wrap;gap:10px}
+.toggles label{display:flex;gap:8px;align-items:center;border:1.5px solid var(--line);border-radius:12px;padding:8px 12px;margin:0;font-weight:400}
+.toggles input,.tx input{width:20px;height:20px;min-height:0;accent-color:var(--berry)}
+.tx label{display:flex;gap:8px;align-items:center;font-weight:400;margin:6px 0}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+h2{font-size:22px;margin:24px 0 8px}
+:focus-visible{outline:3px solid var(--berry);outline-offset:2px}
+</style>
+</head>
+<body>
+<header><h1>MamaSignal · Health facility</h1></header>
+<main>
+  <section id="login">
+    <h2>Sign in</h2>
+    <form id="lf">
+      <label>Facility<select id="fac"></select></label>
+      <label>Facility PIN<input id="pin" type="password" inputmode="numeric" autocomplete="off" required></label>
+      <p id="lerr" class="err" role="alert"></p>
+      <button type="submit">Sign in</button>
+    </form>
+  </section>
+  <section id="app" hidden>
+    <div class="row" style="justify-content:space-between;align-items:center"><h2 id="fname" style="margin:0"></h2><button class="ghost" id="out">Sign out</button></div>
+    <h2>Ready to treat today?</h2>
+    <p class="mut">Health workers can only send women here when all three are ticked.</p>
+    <div class="toggles" id="ready"></div>
+    <h2 id="otitle">Women on their way</h2>
+    <div id="open"></div>
+    <h2>Treated in the last 14 days</h2>
+    <div id="done"></div>
+    <p class="mut" id="upd"></p>
+  </section>
+</main>
+<script>
+{
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const PROT = { NEGATIVE: 'Negative', TRACE: 'Trace', ONE_PLUS: '1+', TWO_PLUS: '2+', THREE_PLUS: '3+' };
+const time = (t) => t ? new Date(t).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+let token = null; try { token = sessionStorage.getItem('ms-fac'); } catch (e) {}
+let timer = null;
+
+async function api(method, path, body) {
+  const res = await fetch(path, { method, headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) }, body: body ? JSON.stringify(body) : undefined });
+  const data = await res.json().catch(() => ({}));
+  if (res.status === 401) { signOut(); throw new Error('Please sign in again'); }
+  if (!res.ok) throw new Error(data.error || 'Something went wrong');
+  return data;
+}
+
+async function loadFacilities() {
+  const list = await fetch('/api/facilities').then((r) => r.json());
+  $('fac').innerHTML = list.map((f) => `<option value="${esc(f.id)}">${esc(f.name)}</option>`).join('');
+}
+
+function signOut() { token = null; try { sessionStorage.removeItem('ms-fac'); } catch (e) {} clearInterval(timer); $('app').hidden = true; $('login').hidden = false; }
+
+async function refresh() {
+  const { facility: f, referrals } = await api('GET', '/api/facility/me');
+  $('fname').textContent = f.name;
+  $('ready').innerHTML = [['hasMagnesiumSulfate', 'Magnesium sulfate in stock'], ['hasAntihypertensives', 'Blood pressure medicine in stock'], ['midwifeOnDuty', 'Midwife on duty']]
+    .map(([k, t]) => `<label><input type="checkbox" data-k="${k}" ${f[k] ? 'checked' : ''}>${t}</label>`).join('');
+  const open = referrals.filter((r) => !r.treatedAt), done = referrals.filter((r) => r.treatedAt);
+  $('otitle').textContent = `Women on their way (${open.length})`;
+  $('open').innerHTML = open.length ? open.map((r) => `<div class="card red">
+      <b style="font-size:19px">${esc(r.mother.name)}, ${esc(r.mother.age)}</b> · ${r.reading.postpartum ? 'after birth' : esc(r.reading.ga) + ' weeks'} · ${esc(r.mother.parish)}
+      <p style="margin:6px 0"><b>${esc(r.reading.sys)}/${esc(r.reading.dia)}</b>, urine ${esc(PROT[r.reading.protein] || r.reading.protein)}. ${esc(String(r.reading.reasons).split('\n').join('; '))}</p>
+      <p class="mut" style="margin:0">Alert ${time(r.alertSentAt)} from ${esc(r.vhtName)}${r.transportAt ? ' · transport booked' : ''}${r.mother.phone ? ' · family phone ' + esc(r.mother.phone) : ''}${r.escalatedAt ? ' · <span class="err">escalated</span>' : ''}</p>
+      ${!r.arrivedAt ? `<div class="row"><button data-act="arrived" data-id="${esc(r.uuid)}">Confirm she has arrived</button></div>`
+        : `<div class="tx">${['Magnesium sulfate given', 'Blood pressure medicine given', 'Delivery planned or referred on'].map((t) => `<label><input type="checkbox" class="t-${esc(r.uuid)}" value="${t}">${t}</label>`).join('')}</div>
+           <p class="err" id="e-${esc(r.uuid)}"></p><div class="row"><button data-act="treated" data-id="${esc(r.uuid)}">Confirm treatment</button></div>`}
+    </div>`).join('') : '<p class="mut">No women on their way right now.</p>';
+  $('done').innerHTML = done.length ? done.map((r) => `<div class="card"><b>${esc(r.mother.name)}</b> · treated ${time(r.treatedAt)}<br><span class="ok">${esc(r.treatment)}</span>
+      <span class="mut"> · ${Math.round((r.treatedAt - r.alertSentAt) / 60000)} minutes from alert</span></div>`).join('') : '<p class="mut">None.</p>';
+  $('upd').textContent = 'Updated ' + new Date().toLocaleTimeString() + '. Refreshes every 20 seconds.';
+}
+
+function start() { $('login').hidden = true; $('app').hidden = false; refresh().catch((e) => alertLine(e)); clearInterval(timer); timer = setInterval(() => refresh().catch(() => {}), 20000); }
+function alertLine(e) { $('upd').textContent = e.message; }
+
+$('lf').addEventListener('submit', async (e) => {
+  e.preventDefault(); $('lerr').textContent = '';
+  try {
+    const r = await fetch('/api/facility/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ facilityId: $('fac').value, pin: $('pin').value }) });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error);
+    token = d.token; try { sessionStorage.setItem('ms-fac', token); } catch (x) {}
+    $('pin').value = ''; start();
+  } catch (x) { $('lerr').textContent = x.message; }
+});
+$('out').addEventListener('click', signOut);
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest('button[data-act]'); if (!b) return;
+  const id = b.dataset.id;
+  try {
+    if (b.dataset.act === 'arrived') await api('POST', `/api/facility/referrals/${id}/arrived`, {});
+    if (b.dataset.act === 'treated') {
+      const t = [...document.querySelectorAll(`.t-${CSS.escape(id)}:checked`)].map((x) => x.value);
+      if (!t.length) { $('e-' + id).textContent = 'Tick the treatment given first.'; return; }
+      await api('POST', `/api/facility/referrals/${id}/treated`, { treatment: t.join(', ') });
+    }
+    await refresh();
+  } catch (x) { alertLine(x); }
+});
+document.addEventListener('change', async (e) => {
+  if (!e.target.dataset.k) return;
+  const body = {}; document.querySelectorAll('#ready input').forEach((i) => { body[i.dataset.k] = i.checked; });
+  try { await api('PUT', '/api/facility/readiness', body); await refresh(); } catch (x) { alertLine(x); }
+});
+loadFacilities().catch(() => { $('lerr').textContent = 'Cannot reach the server.'; });
+if (token) start();
+}
+</script>
+</body>
+</html>

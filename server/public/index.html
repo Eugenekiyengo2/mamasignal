@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MamaSignal</title>
+<style>
+:root{color-scheme:light;--berry:#8a1c4a;--blush:#fbe7ef;--ink:#1d1418}
+*{box-sizing:border-box}
+body{margin:0;font:17px/1.5 system-ui,sans-serif;color:var(--ink);background:#fff}
+header{background:var(--berry);color:#fff;padding:40px max(5vw,16px)}
+h1{margin:0;font-size:40px}
+main{max-width:900px;margin:0 auto;padding:24px max(5vw,16px);display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+a.card{display:block;padding:22px;border-radius:18px;background:var(--blush);color:var(--berry);text-decoration:none}
+a.card b{display:block;font-size:22px;margin-bottom:6px}
+a.card span{color:var(--ink)}
+</style>
+</head>
+<body>
+<header><h1>MamaSignal</h1><p>Pre-eclampsia early warning and referral</p></header>
+<main>
+  <a class="card" href="/facility"><b>Health facility</b><span>See women on their way, confirm arrival and treatment, update stock.</span></a>
+  <a class="card" href="/district"><b>District dashboard</b><span>Alerts, referral times, overdue checks, facility readiness and data export.</span></a>
+</main>
+</body>
+</html>

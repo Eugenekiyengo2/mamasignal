@@ -1,0 +1,13 @@
+{
+  "name": "mamasignal-server",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "MamaSignal sync server, facility app and district dashboard",
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test",
+    "cli": "node src/cli.js"
+  }
+}
