@@ -104,7 +104,8 @@ enum class Ui(val en: String) {
     val placeholders: Set<String> get() = PLACEHOLDER.findAll(en).map { it.value }.toSet()
 
     companion object {
-        internal val PLACEHOLDER = Regex("\\{\\d}")
+        // Both braces escaped: Android's regex engine (ICU) rejects an unescaped "}", unlike desktop Java.
+        internal val PLACEHOLDER = Regex("\\{\\d\\}")
     }
 }
 
