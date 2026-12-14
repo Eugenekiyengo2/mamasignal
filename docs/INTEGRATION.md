@@ -8,7 +8,7 @@ The server exports all records, or only those changed since a given point, as a 
 
 | MamaSignal record | FHIR resource | Coding |
 | --- | --- | --- |
-| Mother | Patient | identifiers `urn:mamasignal/mother` and, when entered, the eCHIS client ID (`ECHIS_ID_SYSTEM`) |
+| Mother | Patient | name with `given` (first name) and `family` (surname); identifiers `urn:mamasignal/mother`, the eCHIS client ID when entered (`ECHIS_ID_SYSTEM`), and her identity document: NIN (type `NI`, system `NIN_ID_SYSTEM`, default `urn:ug:nira:nin`), passport (type `PPN`, `PASSPORT_ID_SYSTEM`) or refugee number (`REFUGEE_ID_SYSTEM`). The default systems are placeholders until the Ministry and NIRA confirm the ones eCHIS uses. |
 | Pregnancy outcome | Observation | text "Pregnancy outcome" |
 | Blood pressure | Observation (vital-signs) | LOINC 85354-9 panel; 8480-6 systolic; 8462-4 diastolic; UCUM mm[Hg] |
 | Urine protein | Observation | text "Urine protein by test strip" |

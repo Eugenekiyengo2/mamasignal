@@ -30,6 +30,7 @@ CREATE TABLE IF NOT EXISTS mothers (
   ga_at_reg INTEGER NOT NULL, registered_at INTEGER NOT NULL, risk_factors TEXT NOT NULL, high_risk INTEGER NOT NULL,
   delivered_at INTEGER, prevention_referred INTEGER NOT NULL DEFAULT 0, aspirin INTEGER NOT NULL DEFAULT 0, calcium INTEGER NOT NULL DEFAULT 0,
   echis_id TEXT, outcomes TEXT, outcome_recorded_at INTEGER,
+  first_name TEXT, surname TEXT, id_type TEXT, id_number TEXT,
   updated_at INTEGER NOT NULL, seq INTEGER NOT NULL
 );
 CREATE TABLE IF NOT EXISTS readings (
@@ -60,6 +61,8 @@ CREATE TABLE IF NOT EXISTS audit (
 const ADDED_COLUMNS = [
   ['devices', 'supervisor_phone', 'TEXT'], ['devices', 'vht_phone', 'TEXT'],
   ['mothers', 'echis_id', 'TEXT'], ['mothers', 'outcomes', 'TEXT'], ['mothers', 'outcome_recorded_at', 'INTEGER'],
+  // build 0.4
+  ['mothers', 'first_name', 'TEXT'], ['mothers', 'surname', 'TEXT'], ['mothers', 'id_type', 'TEXT'], ['mothers', 'id_number', 'TEXT'],
 ];
 
 function migrate(db) {

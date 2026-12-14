@@ -1,4 +1,4 @@
-# MamaSignal (pilot build 0.3)
+# MamaSignal (pilot build 0.4)
 
 Pre-eclampsia early warning and referral for village health teams in Uganda.
 
@@ -9,7 +9,18 @@ Pre-eclampsia early warning and referral for village health teams in Uganda.
 
 It is **not yet approved for use with real patients**. See "Before field use" below.
 
-## What is new in 0.3
+## What is new in 0.4
+
+| Area | What changed |
+| --- | --- |
+| Names | Separate **First name** and **Surname** boxes for mothers and health workers. Names are tidied (extra spaces removed, capital first letters) and may only contain letters, spaces, - and '. Mothers registered before 0.4 are split at the first space. |
+| Phone numbers | A country-code button (Uganda +256 first, then Kenya, Tanzania, Rwanda, South Sudan, DR Congo, Burundi, Ethiopia, Somalia) and a hint showing **700000000**. The app accepts 772123456, 0772 123456 or 256772123456 and saves +256772123456. Wrong length or a non-mobile start is explained. |
+| Age | Tap the Age box: a scrolling wheel (10 to 55) with − and + buttons. Under 20 and 40-or-over are flagged as risk factors as you scroll. |
+| Weeks pregnant | Tap the box: trimester buttons (1st, 2nd, 3rd) jump to the right part of a scrolling wheel (4 to 42 weeks), then − / + to fine-tune. Shows the trimester, about how many months, weeks to the due date, and what the stage means for care (best time for aspirin before 16 weeks, pre-eclampsia possible from 20, term at 37, refer past 41). |
+| Identity document | Choose **National ID (NIN)**, **Passport**, **Refugee ID** or **No ID yet**; the matching number box appears. NINs must be 14 letters and numbers starting with two letters; a NIN starting CM (used for men) asks for a second look. The same ID cannot be registered twice. Women without an ID can still be registered. |
+| Server and eCHIS | First name, surname, ID type and number sync to the server, show on the facility's incoming-referral card, and go into the FHIR export (given and family name; NIN and passport with standard identifier types). They are never in the research export. |
+
+## What was new in 0.3
 
 | Area | What changed |
 | --- | --- |
@@ -34,8 +45,8 @@ It is **not yet approved for use with real patients**. See "Before field use" be
 
 ## Tested so far
 
-- Core logic: 49 unit tests (alert rules, screening, schedule, Bluetooth decoding, strip colour reading, PIN lockout, phrase and screen translations, outcomes).
-- Server: 20 tests (sync, ownership checks, facility confirmations reaching phones, readiness updates, district summary, FHIR export, login lockout, database upgrade from 0.2, SMS queue and retries, Africa's Talking request format, automatic escalation, research export de-identification). The facility app and district dashboard were also run in a browser with sample data.
+- Core logic: 58 unit tests (names, phone numbers, ID documents, trimesters; alert rules, screening, schedule, Bluetooth decoding, strip colour reading, PIN lockout, phrase and screen translations, outcomes).
+- Server: 24 tests (names and ID documents in sync and FHIR, older phones still syncing, research export without IDs; sync, ownership checks, facility confirmations reaching phones, readiness updates, district summary, FHIR export, login lockout, database upgrade from 0.2, SMS queue and retries, Africa's Talking request format, automatic escalation, research export de-identification). The facility app and district dashboard were also run in a browser with sample data.
 - Android screens: written and checked for syntax; every core function and text key they use was cross-checked. **Not yet compiled**: the GitHub build compiles them.
 
 ## Build and run

@@ -67,7 +67,9 @@ class SyncClient(private val dao: MamaDao, private val settings: SyncSettings) {
             val body = JSONObject()
                 .put("since", settings.lastSeq)
                 .put("mothers", JSONArray(mothers.map { m ->
-                    JSONObject().put("uuid", m.uuid).put("name", m.name).put("age", m.ageYears).put("parish", m.parish)
+                    JSONObject().put("uuid", m.uuid).put("name", m.name).put("firstName", m.firstName).put("surname", m.surname)
+                        .put("idType", m.idType ?: JSONObject.NULL).put("idNumber", m.idNumber ?: JSONObject.NULL)
+                        .put("age", m.ageYears).put("parish", m.parish)
                         .put("phone", m.phone ?: JSONObject.NULL).put("gaAtReg", m.gestationalWeeksAtRegistration)
                         .put("registeredAt", m.registeredAt).put("riskFactors", m.riskFactors).put("highRisk", m.highRisk)
                         .put("deliveredAt", m.deliveredAt ?: JSONObject.NULL).put("preventionReferred", m.preventionReferred)

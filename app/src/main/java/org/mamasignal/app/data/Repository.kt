@@ -8,6 +8,9 @@ import org.mamasignal.core.Assessment
 import org.mamasignal.core.Outcome
 import org.mamasignal.core.Reading
 import org.mamasignal.core.Referrals
+import org.mamasignal.core.IdNumber
+import org.mamasignal.core.IdType
+import org.mamasignal.core.PersonName
 import org.mamasignal.core.RiskFactor
 import org.mamasignal.core.RiskScreening
 import org.mamasignal.core.ScreeningResult
@@ -27,17 +30,27 @@ class Repository(val dao: MamaDao, private val sms: SmsSender) {
     fun readingsFor(id: Long) = dao.readingsFor(id)
     fun referral(id: Long) = dao.referral(id)
 
+    /** Another mother already saved with this document, if any: used to stop double registration. */
+    suspend fun findByIdNumber(type: IdType, number: String?): MotherEntity? =
+        if (type == IdType.NONE || number.isNullOrBlank()) null else dao.motherByIdNumber(type.name, number)
+
     suspend fun register(
-        name: String, ageYears: Int, parish: String, phone: String?,
-        gestationalWeeks: Int, ticked: Set<RiskFactor>, echisId: String? = null, now: Long = System.currentTimeMillis(),
+        firstName: String, surname: String, ageYears: Int, parish: String, phone: String?,
+        gestationalWeeks: Int, ticked: Set<RiskFactor>, echisId: String? = null,
+        idType: IdType = IdType.NONE, idNumber: String? = null, now: Long = System.currentTimeMillis(),
     ): Pair<Long, ScreeningResult> {
         val screening = RiskScreening.screen(ticked, ageYears)
+        val first = PersonName.tidy(firstName)
+        val last = PersonName.tidy(surname)
         val id = dao.insertMother(
             MotherEntity(
-                name = name.trim(), ageYears = ageYears, parish = parish.trim(), phone = phone?.trim()?.ifBlank { null },
+                name = PersonName.full(first, last), firstName = first, surname = last,
+                ageYears = ageYears, parish = parish.trim(), phone = phone?.trim()?.ifBlank { null },
                 gestationalWeeksAtRegistration = gestationalWeeks, registeredAt = now,
                 riskFactors = screening.factors.joinToString(",") { it.name }, highRisk = screening.highRisk,
-                echisId = echisId?.trim()?.ifBlank { null }, updatedAt = now,
+                echisId = echisId?.trim()?.ifBlank { null },
+                idType = idType.name, idNumber = if (idType == IdType.NONE) null else idNumber?.let { IdNumber.normalise(it) }?.ifBlank { null },
+                updatedAt = now,
             )
         )
         return id to screening

@@ -33,7 +33,10 @@ fun newUuid(): String = UUID.randomUUID().toString()
 data class MotherEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val uuid: String = newUuid(),
+    /** Display name, first name then surname. Kept for lists, sorting and older servers. */
     val name: String,
+    val firstName: String = "",
+    val surname: String = "",
     val ageYears: Int,
     val parish: String,
     val phone: String?,
@@ -46,6 +49,10 @@ data class MotherEntity(
     val aspirinStarted: Boolean = false,
     val calciumStarted: Boolean = false,
     val echisId: String? = null,
+    /** core IdType name: NATIONAL_ID, PASSPORT, REFUGEE or NONE. Null for mothers registered before build 0.4. */
+    val idType: String? = null,
+    /** Upper case, no spaces; null when she has no ID. */
+    val idNumber: String? = null,
     /** Comma-separated core Outcome names. */
     val outcomes: String? = null,
     val outcomeRecordedAt: Long? = null,
@@ -164,6 +171,7 @@ interface MamaDao {
     @Query("SELECT * FROM mothers WHERE id = :id") fun mother(id: Long): Flow<MotherEntity?>
     @Query("SELECT * FROM mothers WHERE id = :id") suspend fun motherOnce(id: Long): MotherEntity?
     @Insert suspend fun insertMother(m: MotherEntity): Long
+    @Query("SELECT * FROM mothers WHERE idType = :type AND idNumber = :number LIMIT 1") suspend fun motherByIdNumber(type: String, number: String): MotherEntity?
     @Update suspend fun updateMother(m: MotherEntity)
 
     @Query("SELECT * FROM readings ORDER BY timestamp") fun readings(): Flow<List<ReadingEntity>>
@@ -203,7 +211,7 @@ data class IdUuid(val id: Long, val uuid: String)
 
 @Database(
     entities = [MotherEntity::class, ReadingEntity::class, FacilityEntity::class, ReferralEntity::class, OutboxEntity::class],
-    version = 3,
+    version = 4,
     exportSchema = true,
 )
 abstract class MamaDatabase : RoomDatabase() {
@@ -224,7 +232,7 @@ abstract class MamaDatabase : RoomDatabase() {
             val factory = SupportOpenHelperFactory(KeyVault(context).databasePassphrase())
             return Room.databaseBuilder(context, MamaDatabase::class.java, NAME)
                 .openHelperFactory(factory)
-                .addMigrations(MIGRATION_2_3)
+                .addMigrations(MIGRATION_2_3, MIGRATION_3_4)
                 .addCallback(object : Callback() {
                     override fun onCreate(db: SupportSQLiteDatabase) {
                         // SAMPLE facilities so the app works before the first sync. The server's list replaces them.
@@ -240,6 +248,21 @@ abstract class MamaDatabase : RoomDatabase() {
         }
 
         /** Build 0.3: eCHIS client ID and pregnancy outcome. */
+        /** Build 0.4: first name and surname, identity document. Existing names are split at the first space. */
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE mothers ADD COLUMN firstName TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE mothers ADD COLUMN surname TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE mothers ADD COLUMN idType TEXT")
+                db.execSQL("ALTER TABLE mothers ADD COLUMN idNumber TEXT")
+                db.execSQL(
+                    "UPDATE mothers SET " +
+                        "firstName = CASE WHEN instr(trim(name), ' ') > 0 THEN substr(trim(name), 1, instr(trim(name), ' ') - 1) ELSE trim(name) END, " +
+                        "surname = CASE WHEN instr(trim(name), ' ') > 0 THEN trim(substr(trim(name), instr(trim(name), ' ') + 1)) ELSE '' END"
+                )
+            }
+        }
+
         val MIGRATION_2_3 = object : Migration(2, 3) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE mothers ADD COLUMN echisId TEXT")

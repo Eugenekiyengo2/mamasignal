@@ -3,6 +3,18 @@
 const SYS = 'urn:mamasignal';
 // Placeholder until the Ministry confirms the identifier system eCHIS uses for clients.
 const ECHIS_SYSTEM = process.env.ECHIS_ID_SYSTEM ?? 'urn:ug:echis:client';
+// Identity documents. The system URIs are placeholders until the Ministry and NIRA confirm the ones eCHIS uses.
+const ID_SYSTEM = {
+  NATIONAL_ID: process.env.NIN_ID_SYSTEM ?? 'urn:ug:nira:nin',
+  PASSPORT: process.env.PASSPORT_ID_SYSTEM ?? 'urn:ug:passport',
+  REFUGEE: process.env.REFUGEE_ID_SYSTEM ?? 'urn:ug:opm:refugee',
+};
+// HL7 v2 table 0203 identifier types: NI national identifier, PPN passport number; refugee numbers have no code.
+const ID_TYPE = {
+  NATIONAL_ID: { coding: [{ system: 'http://terminology.hl7.org/CodeSystem/v2-0203', code: 'NI', display: 'National unique individual identifier' }], text: 'National ID (NIN)' },
+  PASSPORT: { coding: [{ system: 'http://terminology.hl7.org/CodeSystem/v2-0203', code: 'PPN', display: 'Passport number' }], text: 'Passport' },
+  REFUGEE: { text: 'Refugee ID' },
+};
 const OUTCOME_TEXT = { LIVE_BIRTH_WELL: 'Live birth, mother and baby well', PRE_ECLAMPSIA_DIAGNOSED: 'Pre-eclampsia diagnosed', ECLAMPSIA: 'Eclampsia', STILLBIRTH: 'Stillbirth', NEONATAL_DEATH: 'Newborn death', MATERNAL_DEATH: 'Maternal death', PREGNANCY_LOSS: 'Miscarriage or other pregnancy loss', MOVED_AWAY: 'Moved away or lost to follow-up' };
 const PROTEIN_TEXT = { NEGATIVE: 'Negative', TRACE: 'Trace', ONE_PLUS: '1+', TWO_PLUS: '2+', THREE_PLUS: '3+' };
 const iso = (ms) => new Date(ms).toISOString();
@@ -18,8 +30,9 @@ export function fhirBundle(db, since = 0) {
   for (const m of mothers) {
     add({
       resourceType: 'Patient', id: m.uuid,
-      identifier: [{ system: `${SYS}/mother`, value: m.uuid }, ...(m.echis_id ? [{ system: ECHIS_SYSTEM, value: m.echis_id }] : [])],
-      name: [{ text: m.name }], gender: 'female',
+      identifier: [{ system: `${SYS}/mother`, value: m.uuid }, ...(m.echis_id ? [{ system: ECHIS_SYSTEM, value: m.echis_id }] : []),
+        ...(m.id_number && ID_SYSTEM[m.id_type] ? [{ use: 'official', type: ID_TYPE[m.id_type], system: ID_SYSTEM[m.id_type], value: m.id_number }] : [])],
+      name: [{ text: m.name, ...(m.first_name ? { given: [m.first_name] } : {}), ...(m.surname ? { family: m.surname } : {}) }], gender: 'female',
       address: [{ text: m.parish }],
       telecom: m.phone ? [{ system: 'phone', value: m.phone }] : undefined,
       extension: [{ url: `${SYS}/fhir/high-risk-pre-eclampsia`, valueBoolean: !!m.high_risk }],

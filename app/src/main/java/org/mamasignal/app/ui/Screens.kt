@@ -56,6 +56,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -67,6 +68,15 @@ import org.mamasignal.app.auth.HealthWorker
 import org.mamasignal.app.auth.PinResult
 import org.mamasignal.app.ble.CuffState
 import org.mamasignal.app.data.ReferralStatus
+import org.mamasignal.core.AgeRange
+import org.mamasignal.core.Country
+import org.mamasignal.core.Gestation
+import org.mamasignal.core.IdCheck
+import org.mamasignal.core.IdNumber
+import org.mamasignal.core.IdType
+import org.mamasignal.core.PersonName
+import org.mamasignal.core.Phone
+import org.mamasignal.core.PhoneCheck
 import org.mamasignal.core.AlertEngine
 import org.mamasignal.core.AlertLevel
 import org.mamasignal.core.Language
@@ -92,19 +102,29 @@ private fun Brand() = Row(verticalAlignment = Alignment.CenterVertically, horizo
     Text(t(Ui.APP_NAME), color = Berry, fontWeight = FontWeight.Bold, fontSize = 22.sp)
 }
 
-@Composable
-private fun Section(title: String) = Text(title, fontWeight = FontWeight.Bold, fontSize = 18.sp, modifier = Modifier.padding(top = 12.dp))
+/** Explains why a phone number was not accepted, or null if it was fine or left empty. */
+internal fun phoneProblem(c: Country, check: PhoneCheck): String? = when (check) {
+    is PhoneCheck.WrongLength -> t(Ui.PHONE_WRONG_LENGTH, c.label, check.expected, c.prefix)
+    PhoneCheck.WrongStart -> t(Ui.PHONE_WRONG_START, c.label, c.starts.joinToString(" / "))
+    else -> null
+}
 
 @Composable
-private fun Note(text: String, color: Color? = null) = Text(text, fontSize = 13.sp, color = color ?: muted)
+internal fun Section(title: String) = Text(title, fontWeight = FontWeight.Bold, fontSize = 18.sp, modifier = Modifier.padding(top = 12.dp))
+
+@Composable
+internal fun Note(text: String, color: Color? = null) = Text(text, fontSize = 13.sp, color = color ?: muted)
 
 // ---------- Setup and sign-in ----------
 
 @Composable
 fun SetupScreen(vm: AppViewModel) {
     var id by remember { mutableStateOf("") }
-    var name by remember { mutableStateOf("") }
+    var first by remember { mutableStateOf("") }
+    var surname by remember { mutableStateOf("") }
+    var country by remember { mutableStateOf(Country.UGANDA) }
     var phone by remember { mutableStateOf("") }
+    var supCountry by remember { mutableStateOf(Country.UGANDA) }
     var supervisor by remember { mutableStateOf("") }
     var pin by remember { mutableStateOf("") }
     var pin2 by remember { mutableStateOf("") }
@@ -115,21 +135,27 @@ fun SetupScreen(vm: AppViewModel) {
         Text(t(Ui.SETUP_INTRO))
         LanguagePicker(t(Ui.LANGUAGE_FOR_WORKER), Tr.lang, { vm.chooseWorkerLanguage(it) }) { l -> vm.uiCoverage(l) }
         OutlinedTextField(id, { id = it }, label = { Text(t(Ui.WORKER_ID)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(name, { name = it }, label = { Text(t(Ui.YOUR_NAME)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(phone, { phone = it }, label = { Text(t(Ui.YOUR_PHONE)) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone), modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(supervisor, { supervisor = it }, label = { Text(t(Ui.SUPERVISOR_PHONE)) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone), modifier = Modifier.fillMaxWidth())
+        NameFields(first, { first = it }, surname, { surname = it })
+        PhoneField(t(Ui.YOUR_PHONE), country, { country = it }, phone, { phone = it })
+        PhoneField(t(Ui.SUPERVISOR_PHONE), supCountry, { supCountry = it }, supervisor, { supervisor = it })
         OutlinedTextField(pin, { v -> if (v.length <= 4 && v.all { it.isDigit() }) pin = v }, label = { Text(t(Ui.CHOOSE_PIN)) }, singleLine = true, visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword), modifier = Modifier.fillMaxWidth())
         OutlinedTextField(pin2, { v -> if (v.length <= 4 && v.all { it.isDigit() }) pin2 = v }, label = { Text(t(Ui.REPEAT_PIN)) }, singleLine = true, visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword), modifier = Modifier.fillMaxWidth())
         error?.let { Text(it, color = Red) }
         Button(onClick = {
+            val mine = Phone.check(country, phone)
+            val sup = Phone.check(supCountry, supervisor)
             error = when {
-                id.isBlank() || name.isBlank() || phone.isBlank() || supervisor.isBlank() -> t(Ui.FILL_EVERY_FIELD)
+                id.isBlank() || first.isBlank() || surname.isBlank() -> t(Ui.FILL_EVERY_FIELD)
+                !PersonName.isValid(first) || !PersonName.isValid(surname) -> t(Ui.NAME_LETTERS_ONLY)
+                mine == PhoneCheck.Empty || sup == PhoneCheck.Empty -> t(Ui.PHONE_REQUIRED)
+                mine !is PhoneCheck.Ok -> phoneProblem(country, mine)
+                sup !is PhoneCheck.Ok -> phoneProblem(supCountry, sup)
                 pin.length != 4 -> t(Ui.PIN_FOUR_DIGITS)
                 pin != pin2 -> t(Ui.PINS_DIFFER)
                 else -> null
             }
-            if (error == null) {
-                vm.pins.setUp(HealthWorker(id.trim(), name.trim(), phone.trim(), supervisor.trim()), pin)
+            if (error == null && mine is PhoneCheck.Ok && sup is PhoneCheck.Ok) {
+                vm.pins.setUp(HealthWorker(id.trim(), PersonName.full(first, surname), mine.e164, sup.e164), pin)
                 vm.signedIn = true
             }
         }, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text(t(Ui.SAVE_AND_START)) }
@@ -233,12 +259,17 @@ private val TICKABLE = RiskFactor.entries.filter { it != RiskFactor.TEENAGER && 
 @Composable
 fun RegisterScreen(vm: AppViewModel, onBack: () -> Unit, onOpen: (Long) -> Unit, onCheck: (Long) -> Unit) {
     val scope = rememberCoroutineScope()
-    var name by remember { mutableStateOf("") }
-    var age by remember { mutableStateOf("") }
-    var weeks by remember { mutableStateOf("") }
+    var first by remember { mutableStateOf("") }
+    var surname by remember { mutableStateOf("") }
+    var age by remember { mutableStateOf<Int?>(null) }
+    var weeks by remember { mutableStateOf<Int?>(null) }
     var parish by remember { mutableStateOf("") }
+    var country by remember { mutableStateOf(Country.UGANDA) }
     var phone by remember { mutableStateOf("") }
     var echis by remember { mutableStateOf("") }
+    var idType by remember { mutableStateOf<IdType?>(null) }
+    var idNumber by remember { mutableStateOf("") }
+    var ninWarned by remember { mutableStateOf(false) }
     var ticked by remember { mutableStateOf(setOf<RiskFactor>()) }
     var error by remember { mutableStateOf<String?>(null) }
     var result by remember { mutableStateOf<Pair<Long, ScreeningResult>?>(null) }
@@ -266,13 +297,15 @@ fun RegisterScreen(vm: AppViewModel, onBack: () -> Unit, onOpen: (Long) -> Unit,
                     Button(onClick = { onCheck(id) }, modifier = Modifier.weight(1f)) { Text(t(Ui.FIRST_CHECK_NOW)) }
                 }
             } else {
-                OutlinedTextField(name, { name = it }, label = { Text(t(Ui.FULL_NAME)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                NameFields(first, { first = it }, surname, { surname = it })
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedTextField(age, { v -> age = v.filter { it.isDigit() }.take(2) }, label = { Text(t(Ui.AGE)) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f))
-                    OutlinedTextField(weeks, { v -> weeks = v.filter { it.isDigit() }.take(2) }, label = { Text(t(Ui.WEEKS_PREGNANT)) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f))
+                    AgePicker(age, { age = it }, Modifier.weight(1f))
+                    WeeksPicker(weeks, { weeks = it }, Modifier.weight(1.4f))
                 }
-                OutlinedTextField(parish, { parish = it }, label = { Text(t(Ui.PARISH)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(phone, { phone = it }, label = { Text(t(Ui.HER_PHONE)) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone), modifier = Modifier.fillMaxWidth())
+                weeks?.let { w -> Note(stageText(w)) }
+                OutlinedTextField(parish, { parish = it }, label = { Text(t(Ui.PARISH)) }, singleLine = true, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words), modifier = Modifier.fillMaxWidth())
+                PhoneField(t(Ui.HER_PHONE), country, { country = it }, phone, { phone = it })
+                IdDocumentFields(idType, { idType = it; ninWarned = false }, idNumber, { idNumber = it; ninWarned = false })
                 OutlinedTextField(echis, { echis = it.take(64) }, label = { Text(t(Ui.ECHIS_ID)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 Note(t(Ui.ECHIS_ID_HELP))
                 Section(t(Ui.RISK_SCREENING))
@@ -285,17 +318,36 @@ fun RegisterScreen(vm: AppViewModel, onBack: () -> Unit, onOpen: (Long) -> Unit,
                 }
                 error?.let { Text(it, color = Red) }
                 Button(onClick = {
-                    val a = age.toIntOrNull()
-                    val w = weeks.toIntOrNull()
+                    val a = age
+                    val w = weeks
+                    val phoneCheck: PhoneCheck = Phone.check(country, phone)
+                    val type = idType
+                    val idCheck: IdCheck? = type?.let { IdNumber.check(it, idNumber) }
                     error = when {
-                        name.isBlank() -> t(Ui.ENTER_NAME)
-                        a == null || a !in 10..55 -> t(Ui.ENTER_AGE)
-                        w == null || w !in 4..42 -> t(Ui.ENTER_WEEKS)
+                        first.isBlank() -> t(Ui.ENTER_FIRST_NAME)
+                        surname.isBlank() -> t(Ui.ENTER_SURNAME)
+                        !PersonName.isValid(first) || !PersonName.isValid(surname) -> t(Ui.NAME_LETTERS_ONLY)
+                        !AgeRange.valid(a) -> t(Ui.ENTER_AGE)
+                        !Gestation.valid(w) -> t(Ui.ENTER_WEEKS)
                         parish.isBlank() -> t(Ui.ENTER_PARISH)
+                        phoneCheck != PhoneCheck.Empty -> phoneProblem(country, phoneCheck)
                         else -> null
+                    } ?: when (idCheck) {
+                        null -> t(Ui.CHOOSE_ID_TYPE)
+                        IdCheck.Empty -> t(Ui.ENTER_ID_NUMBER)
+                        IdCheck.BadNin -> t(Ui.BAD_NIN)
+                        IdCheck.BadPassport -> t(Ui.BAD_PASSPORT)
+                        IdCheck.BadRefugee -> t(Ui.BAD_REFUGEE)
+                        is IdCheck.Ok -> if (type == IdType.NATIONAL_ID && !ninWarned && IdNumber.ninLooksMale(idNumber)) { ninWarned = true; t(Ui.NIN_LOOKS_MALE) } else null
                     }
-                    if (error == null && a != null && w != null) {
-                        scope.launch { result = vm.repo.register(name, a, parish, phone, w, ticked, echis) }
+                    if (error == null && a != null && w != null && type != null) {
+                        val savedPhone = (phoneCheck as? PhoneCheck.Ok)?.e164
+                        val number = (idCheck as? IdCheck.Ok)?.number
+                        scope.launch {
+                            val twin = vm.repo.findByIdNumber(type, number)
+                            if (twin != null) error = t(Ui.ID_ALREADY_REGISTERED, twin.name)
+                            else result = vm.repo.register(first, surname, a, parish, savedPhone, w, ticked, echis, type, number)
+                        }
                     }
                 }, modifier = Modifier.fillMaxWidth().height(50.dp)) { Text(t(Ui.SAVE_AND_SCREEN)) }
             }
@@ -321,6 +373,10 @@ fun MotherScreen(vm: AppViewModel, id: Long, onBack: () -> Unit, onCheck: () -> 
             val stage = s.daysSinceBirth?.let { t(Ui.GAVE_BIRTH_DAYS_AGO, it) } ?: t(Ui.WEEKS_PREGNANT_N, s.gestationalWeeksNow)
             Text("${t(Ui.AGE_YEARS, m.ageYears)} · ${m.parish} · $stage", color = muted)
             m.echisId?.let { Note(t(Ui.ECHIS_ID_SHOWN, it)) }
+            m.phone?.let { Note(t(Ui.PHONE_SHOWN, Phone.pretty(it))) }
+            val idType = m.idType?.let { n -> IdType.entries.find { it.name == n } }
+            if (idType != null && idType != IdType.NONE && m.idNumber != null) Note(t(Ui.ID_SHOWN, idTypeText(idType), m.idNumber))
+            else if (idType == IdType.NONE) Note(idTypeText(IdType.NONE))
             val title = when {
                 s.openReferral != null -> t(Ui.STATUS_REFERRAL_OPEN)
                 s.treatedAfterLatest && s.level == AlertLevel.YELLOW -> t(Ui.STATUS_TREATED)

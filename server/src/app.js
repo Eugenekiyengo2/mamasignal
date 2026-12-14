@@ -22,6 +22,8 @@ const optInt = (v) => v === null || v === undefined || Number.isInteger(v);
 const UUID = /^[0-9a-f-]{36}$/i;
 const LEVELS = ['GREEN', 'YELLOW', 'RED'];
 const PROTEIN = ['NEGATIVE', 'TRACE', 'ONE_PLUS', 'TWO_PLUS', 'THREE_PLUS'];
+export const ID_TYPES = ['NATIONAL_ID', 'PASSPORT', 'REFUGEE', 'NONE'];
+const ID_FORMAT = { NATIONAL_ID: /^[A-Z]{2}[A-Z0-9]{12}$/, PASSPORT: /^[A-Z0-9]{6,12}$/, REFUGEE: /^[A-Z0-9][A-Z0-9/-]{3,23}$/ };
 export const OUTCOMES = ['LIVE_BIRTH_WELL', 'PRE_ECLAMPSIA_DIAGNOSED', 'ECLAMPSIA', 'STILLBIRTH', 'NEONATAL_DEATH', 'MATERNAL_DEATH', 'PREGNANCY_LOSS', 'MOVED_AWAY'];
 
 function checkMother(m) {
@@ -30,6 +32,10 @@ function checkMother(m) {
   if (!isInt(m.registeredAt, 0, 9e15) || !isInt(m.updatedAt, 0, 9e15) || typeof m.riskFactors !== 'string') throw bad('mother fields');
   if (!optInt(m.deliveredAt) || !optInt(m.outcomeRecordedAt)) throw bad('mother dates');
   if (m.echisId != null && !isStr(m.echisId, 64)) throw bad('mother.echisId');
+  if ((m.firstName != null && typeof m.firstName !== 'string') || (m.surname != null && typeof m.surname !== 'string')) throw bad('mother names');
+  if (String(m.firstName ?? '').length > 40 || String(m.surname ?? '').length > 40) throw bad('mother names');
+  if (m.idType != null && !ID_TYPES.includes(m.idType)) throw bad('mother.idType');
+  if (m.idNumber != null && !(ID_FORMAT[m.idType]?.test(m.idNumber))) throw bad('mother.idNumber');
   if (m.outcomes != null && m.outcomes !== '' && !String(m.outcomes).split(',').every((o) => OUTCOMES.includes(o))) throw bad('mother.outcomes');
 }
 function checkReading(r) {
@@ -90,14 +96,17 @@ export function applySync(db, deviceId, body, now = Date.now()) {
       const cur = db.prepare('SELECT updated_at FROM mothers WHERE uuid = ?').get(m.uuid);
       if (cur && cur.updated_at >= m.updatedAt) continue;
       db.prepare(`INSERT INTO mothers (uuid, device_id, name, age, parish, phone, ga_at_reg, registered_at, risk_factors, high_risk,
-        delivered_at, prevention_referred, aspirin, calcium, echis_id, outcomes, outcome_recorded_at, updated_at, seq) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+        delivered_at, prevention_referred, aspirin, calcium, echis_id, outcomes, outcome_recorded_at, updated_at, seq, first_name, surname, id_type, id_number)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
         ON CONFLICT(uuid) DO UPDATE SET name=excluded.name, age=excluded.age, parish=excluded.parish, phone=excluded.phone,
         ga_at_reg=excluded.ga_at_reg, risk_factors=excluded.risk_factors, high_risk=excluded.high_risk, delivered_at=excluded.delivered_at,
         prevention_referred=excluded.prevention_referred, aspirin=excluded.aspirin, calcium=excluded.calcium, echis_id=excluded.echis_id,
-        outcomes=excluded.outcomes, outcome_recorded_at=excluded.outcome_recorded_at, updated_at=excluded.updated_at, seq=excluded.seq`)
+        outcomes=excluded.outcomes, outcome_recorded_at=excluded.outcome_recorded_at, updated_at=excluded.updated_at, seq=excluded.seq,
+        first_name=excluded.first_name, surname=excluded.surname, id_type=excluded.id_type, id_number=excluded.id_number`)
         .run(m.uuid, deviceId, m.name, m.age, m.parish, m.phone ?? null, m.gaAtReg, m.registeredAt, m.riskFactors, m.highRisk ? 1 : 0,
           m.deliveredAt ?? null, m.preventionReferred ? 1 : 0, m.aspirin ? 1 : 0, m.calcium ? 1 : 0, m.echisId ?? null,
-          m.outcomes || null, m.outcomeRecordedAt ?? null, m.updatedAt, nextSeq(db));
+          m.outcomes || null, m.outcomeRecordedAt ?? null, m.updatedAt, nextSeq(db),
+          m.firstName || null, m.surname || null, m.idType ?? null, m.idType === 'NONE' ? null : (m.idNumber ?? null));
     }
     for (const r of readings) {
       own('readings', r.uuid);
@@ -153,14 +162,14 @@ export function applySync(db, deviceId, body, now = Date.now()) {
 
 // ---------- facility ----------
 function facilityReferrals(db, facilityId) {
-  const rows = db.prepare(`SELECT r.*, m.name, m.age, m.parish, m.phone AS mother_phone, m.ga_at_reg, m.registered_at, m.delivered_at,
+  const rows = db.prepare(`SELECT r.*, m.name, m.age, m.parish, m.phone AS mother_phone, m.id_type, m.id_number, m.ga_at_reg, m.registered_at, m.delivered_at,
       d.vht_name, rd.sys, rd.dia, rd.protein, rd.symptoms, rd.reasons, rd.ga AS reading_ga, rd.postpartum
     FROM referrals r JOIN mothers m ON m.uuid = r.mother_uuid JOIN devices d ON d.id = r.device_id
     LEFT JOIN readings rd ON rd.uuid = r.reading_uuid
     WHERE r.facility_id = ? AND r.alert_sent_at IS NOT NULL AND (r.treated_at IS NULL OR r.treated_at > ?)
     ORDER BY (r.treated_at IS NOT NULL), r.alert_sent_at DESC`).all(facilityId, Date.now() - 14 * 86_400_000);
   return rows.map((r) => ({
-    ...referralOut(r), mother: { name: r.name, age: r.age, parish: r.parish, phone: r.mother_phone },
+    ...referralOut(r), mother: { name: r.name, age: r.age, parish: r.parish, phone: r.mother_phone, idType: r.id_type ?? null, idNumber: r.id_number ?? null },
     vhtName: r.vht_name, reading: { sys: r.sys, dia: r.dia, protein: r.protein, symptoms: r.symptoms, reasons: r.reasons, ga: r.reading_ga, postpartum: !!r.postpartum },
   }));
 }
