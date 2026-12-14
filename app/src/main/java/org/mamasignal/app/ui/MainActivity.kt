@@ -1,18 +1,37 @@
 package org.mamasignal.app.ui
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import org.mamasignal.app.MamaApp
 
 val Berry = Color(0xFF8A1C4A)
 val Blush = Color(0xFFFBE7EF)
@@ -23,7 +42,40 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val crash = MamaApp.crashFile(this)
+        if (crash.exists()) {
+            // Show the last crash instead of starting the app, without touching the database or anything else that may have failed.
+            val text = runCatching { crash.readText() }.getOrDefault("(could not read the crash report)")
+            setContent {
+                MamaTheme {
+                    CrashScreen(
+                        text = text,
+                        onShare = {
+                            val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
+                            startActivity(Intent.createChooser(send, "Share crash report"))
+                        },
+                        onRetry = { crash.delete(); recreate() },
+                    )
+                }
+            }
+            return
+        }
         setContent { MamaTheme { App(vm) } }
+    }
+}
+
+@Composable
+private fun CrashScreen(text: String, onShare: () -> Unit, onRetry: () -> Unit) {
+    Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("MamaSignal stopped last time", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Berry)
+        Text("Please share this report with the developer, then try again.")
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Button(onClick = onShare, modifier = Modifier.weight(1f)) { Text("Share report") }
+            OutlinedButton(onClick = onRetry, modifier = Modifier.weight(1f)) { Text("Try again") }
+        }
+        SelectionContainer(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())) {
+            Text(text, fontFamily = FontFamily.Monospace, fontSize = 12.sp)
+        }
     }
 }
 
