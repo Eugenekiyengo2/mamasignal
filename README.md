@@ -9,6 +9,12 @@ Pre-eclampsia early warning and referral for village health teams in Uganda.
 
 It is **not yet approved for use with real patients**. See "Before field use" below.
 
+## What is new in 0.7.2
+
+| Fix | What changed |
+|---|---|
+| Crash when saving a profile | Saving her profile, or adding the sample mothers, crashed the app ("StackOverflowError" in ProfileJson). A small helper called itself instead of the JSON library. Fixed and tested: the old code reproduces the crash, the new code saves every field. |
+
 ## What is new in 0.7.1
 
 | Fix | What changed |

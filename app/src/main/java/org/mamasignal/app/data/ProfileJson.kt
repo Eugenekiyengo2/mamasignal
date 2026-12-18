@@ -15,18 +15,19 @@ import org.mamasignal.core.Transport
 /** Turns a MotherProfile into JSON for the phone database and the server, and back. Unknown or bad values are dropped. */
 object ProfileJson {
     fun encode(p: MotherProfile): JSONObject = JSONObject().apply {
-        fun put(k: String, v: Any?) { if (v != null && v != "") put(k, v) }
-        put("kinName", p.kinName); put("kinRelationship", p.kinRelationship?.name); put("kinPhone", p.kinPhone)
-        put("decisionMaker", p.decisionMaker?.name); put("decisionMakerName", p.decisionMakerName); put("decisionMakerPhone", p.decisionMakerPhone)
-        put("landmark", p.landmark); put("latitude", p.latitude); put("longitude", p.longitude); put("locationAccuracyM", p.locationAccuracyM)
-        put("plannedFacilityId", p.plannedFacilityId); put("transport", p.transport?.name); put("transportPhone", p.transportPhone)
-        put("savings", p.savings?.name); put("companionName", p.companionName); put("companionPhone", p.companionPhone)
-        put("gravida", p.gravida); put("parity", p.parity)
-        if (p.pastProblemsAnswered) put("pastProblems", JSONArray(p.pastProblems.map { it.name }))
-        put("lmp", p.lmp); put("heightCm", p.heightCm); put("weightKg", p.weightKg); put("muacMm", p.muacMm)
-        if (p.conditionsAnswered) put("conditions", JSONArray(p.conditions.map { it.name }))
-        put("bloodGroup", p.bloodGroup?.name); put("hbGdl", p.hbGdl); put("ancNumber", p.ancNumber); put("ancClinic", p.ancClinic)
-        put("language", p.language?.code)
+        // Named "opt", not "put": a local "put" would call itself forever instead of JSONObject.put (the 0.7.1 crash).
+        fun opt(k: String, v: Any?) { if (v != null && v != "") this@apply.put(k, v) }
+        opt("kinName", p.kinName); opt("kinRelationship", p.kinRelationship?.name); opt("kinPhone", p.kinPhone)
+        opt("decisionMaker", p.decisionMaker?.name); opt("decisionMakerName", p.decisionMakerName); opt("decisionMakerPhone", p.decisionMakerPhone)
+        opt("landmark", p.landmark); opt("latitude", p.latitude); opt("longitude", p.longitude); opt("locationAccuracyM", p.locationAccuracyM)
+        opt("plannedFacilityId", p.plannedFacilityId); opt("transport", p.transport?.name); opt("transportPhone", p.transportPhone)
+        opt("savings", p.savings?.name); opt("companionName", p.companionName); opt("companionPhone", p.companionPhone)
+        opt("gravida", p.gravida); opt("parity", p.parity)
+        if (p.pastProblemsAnswered) opt("pastProblems", JSONArray(p.pastProblems.map { it.name }))
+        opt("lmp", p.lmp); opt("heightCm", p.heightCm); opt("weightKg", p.weightKg); opt("muacMm", p.muacMm)
+        if (p.conditionsAnswered) opt("conditions", JSONArray(p.conditions.map { it.name }))
+        opt("bloodGroup", p.bloodGroup?.name); opt("hbGdl", p.hbGdl); opt("ancNumber", p.ancNumber); opt("ancClinic", p.ancClinic)
+        opt("language", p.language?.code)
     }
 
     fun encodeString(p: MotherProfile): String = encode(p).toString()
