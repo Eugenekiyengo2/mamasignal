@@ -56,6 +56,7 @@ h2{font-size:22px;margin:24px 0 8px}
 {
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const REL = { HUSBAND_PARTNER: 'husband or partner', MOTHER: 'mother', MOTHER_IN_LAW: 'mother-in-law', SISTER: 'sister', FATHER: 'father', BROTHER: 'brother', AUNT: 'aunt', FRIEND: 'friend', OTHER: 'relative' };
 const ID_LABEL = { NATIONAL_ID: 'NIN', PASSPORT: 'Passport', REFUGEE: 'Refugee ID' };
 const PROT = { NEGATIVE: 'Negative', TRACE: 'Trace', ONE_PLUS: '1+', TWO_PLUS: '2+', THREE_PLUS: '3+' };
 const time = (t) => t ? new Date(t).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
@@ -88,6 +89,7 @@ async function refresh() {
       <b style="font-size:19px">${esc(r.mother.name)}, ${esc(r.mother.age)}</b> · ${r.reading.postpartum ? 'after birth' : esc(r.reading.ga) + ' weeks'} · ${esc(r.mother.parish)}
       <p style="margin:6px 0"><b>${esc(r.reading.sys)}/${esc(r.reading.dia)}</b>, urine ${esc(PROT[r.reading.protein] || r.reading.protein)}. ${esc(String(r.reading.reasons).split('\n').join('; '))}</p>
       <p class="mut" style="margin:0">Alert ${time(r.alertSentAt)} from ${esc(r.vhtName)}${r.transportAt ? ' · transport booked' : ''}${r.mother.phone ? ' · family phone ' + esc(r.mother.phone) : ''}${r.mother.idNumber ? ' · ' + esc(ID_LABEL[r.mother.idType] || 'ID') + ' ' + esc(r.mother.idNumber) : ''}${r.escalatedAt ? ' · <span class="err">escalated</span>' : ''}</p>
+      ${r.mother.kin || r.mother.landmark || r.mother.location ? `<p class="mut" style="margin:4px 0 0">${r.mother.kin ? 'Next of kin: ' + esc(r.mother.kin.name || '') + (r.mother.kin.relationship ? ' (' + esc(REL[r.mother.kin.relationship] || '') + ')' : '') + (r.mother.kin.phone ? ' · <a href="tel:' + esc(r.mother.kin.phone) + '">' + esc(r.mother.kin.phone) + '</a>' : '') : ''}${r.mother.landmark ? (r.mother.kin ? '<br>' : '') + 'Home: ' + esc(r.mother.landmark) : ''}${r.mother.location ? ' · <a target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(r.mother.location.lat + ',' + r.mother.location.lng) + '">open map</a>' : ''}</p>` : ''}
       ${!r.arrivedAt ? `<div class="row"><button data-act="arrived" data-id="${esc(r.uuid)}">Confirm she has arrived</button></div>`
         : `<div class="tx">${['Magnesium sulfate given', 'Blood pressure medicine given', 'Delivery planned or referred on'].map((t) => `<label><input type="checkbox" class="t-${esc(r.uuid)}" value="${t}">${t}</label>`).join('')}</div>
            <p class="err" id="e-${esc(r.uuid)}"></p><div class="row"><button data-act="treated" data-id="${esc(r.uuid)}">Confirm treatment</button></div>`}

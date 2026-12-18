@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import org.mamasignal.app.security.PhotoStore
 import org.mamasignal.app.auth.PinStore
 import org.mamasignal.app.ble.BleCuffClient
 import org.mamasignal.app.data.MamaDatabase
@@ -50,6 +51,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val pins = PinStore(app)
     val cuff = BleCuffClient(app)
     val voice = Voice(app)
+    val photos = PhotoStore(app)
     val sync = SyncSettings(app)
     private val prefs = app.getSharedPreferences("mamasignal_ui", 0)
 

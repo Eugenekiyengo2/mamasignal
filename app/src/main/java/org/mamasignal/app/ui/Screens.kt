@@ -70,6 +70,8 @@ import org.mamasignal.app.auth.HealthWorker
 import org.mamasignal.app.auth.PinResult
 import org.mamasignal.app.ble.CuffState
 import org.mamasignal.app.data.ReferralStatus
+import org.mamasignal.app.data.ProfileJson
+import org.mamasignal.core.Body
 import org.mamasignal.core.AgeRange
 import org.mamasignal.core.Country
 import org.mamasignal.core.Dob
@@ -78,6 +80,7 @@ import org.mamasignal.core.IdCheck
 import org.mamasignal.core.IdNumber
 import org.mamasignal.core.IdType
 import org.mamasignal.core.MotherSearch
+import org.mamasignal.core.initials
 import org.mamasignal.core.PersonName
 import org.mamasignal.core.Phone
 import org.mamasignal.core.PhoneCheck
@@ -95,7 +98,7 @@ import org.mamasignal.core.StripReader
 import org.mamasignal.core.Symptom
 import org.mamasignal.core.Ui
 
-private fun rf(f: RiskFactor) = Tr.book.label(f, Tr.lang)
+internal fun rf(f: RiskFactor) = Tr.book.label(f, Tr.lang)
 private fun oc(o: Outcome) = Tr.book.label(o, Tr.lang)
 private val muted: Color
     @Composable get() = MaterialTheme.colorScheme.onSurfaceVariant
@@ -249,12 +252,12 @@ fun MothersScreen(vm: AppViewModel, onOpen: (Long) -> Unit, onRegister: () -> Un
             items(list, key = { it.mother.id }) { s ->
                 OutlinedCard(onClick = { onOpen(s.mother.id) }, modifier = Modifier.fillMaxWidth()) {
                     Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Dot(s.level)
+                        Avatar(null, initials(s.mother.firstName, s.mother.surname, s.mother.name), 46, ring = s.level.color())
                         Column(Modifier.weight(1f)) {
-                            Text(s.mother.name, fontWeight = FontWeight.Bold)
+                            Text(s.mother.name, style = MaterialTheme.typography.titleMedium, color = Ink)
                             val stage = s.daysSinceBirth?.let { t(Ui.DAY_AFTER_BIRTH, it) } ?: t(Ui.WEEKS, s.gestationalWeeksNow)
                             val next = s.nextDue?.let { " · " + t(Ui.NEXT_CHECK, fmtDate(it)) } ?: ""
-                            Text("$stage · ${s.mother.parish}$next", fontSize = 14.sp, color = muted)
+                            Text("$stage · ${s.mother.parish}$next", style = MaterialTheme.typography.bodyMedium, color = InkMuted)
                         }
                         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             if (s.mother.demo) Pill(t(Ui.SAMPLE_TAG), Berry, Blush)
@@ -276,6 +279,7 @@ private val TICKABLE = RiskFactor.entries.filter { it != RiskFactor.TEENAGER && 
 fun RegisterScreen(vm: AppViewModel, onBack: () -> Unit, onOpen: (Long) -> Unit, onCheck: (Long) -> Unit) {
     val scope = rememberCoroutineScope()
     val form = remember { MotherForm() }
+    var consent by remember { mutableStateOf(false) }
     var ticked by remember { mutableStateOf(setOf<RiskFactor>()) }
     var error by remember { mutableStateOf<String?>(null) }
     var result by remember { mutableStateOf<Pair<Long, ScreeningResult>?>(null) }
@@ -303,6 +307,17 @@ fun RegisterScreen(vm: AppViewModel, onBack: () -> Unit, onOpen: (Long) -> Unit,
                     Button(onClick = { onCheck(id) }, modifier = Modifier.weight(1f)) { Text(t(Ui.FIRST_CHECK_NOW)) }
                 }
             } else {
+                FormCard(t(Ui.CONSENT_TITLE)) {
+                    Text(t(Ui.CONSENT_SCRIPT), style = MaterialTheme.typography.bodyMedium, color = Ink,
+                        modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).background(CanvasBg).padding(12.dp))
+                    Row(
+                        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).clickable { consent = !consent },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Checkbox(consent, { consent = it })
+                        Text(t(Ui.CONSENT_AGREED), style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold))
+                    }
+                }
                 MotherFormFields(form)
                 FormCard(t(Ui.RISK_SCREENING)) {
                     Note(t(Ui.TICK_ALL))
@@ -321,14 +336,14 @@ fun RegisterScreen(vm: AppViewModel, onBack: () -> Unit, onOpen: (Long) -> Unit,
                 }
                 error?.let { Text(it, color = Red) }
                 Button(onClick = {
-                    error = form.problem()
+                    error = if (!consent) t(Ui.CONSENT_NEEDED) else form.problem()
                     if (error == null) {
                         val c = form.checked()
                         val w = c.weeks
                         if (w != null) scope.launch {
                             val twin = vm.repo.findByIdNumber(c.idType, c.idNumber)
                             if (twin != null) error = t(Ui.ID_ALREADY_REGISTERED, twin.name)
-                            else result = vm.repo.register(form.first, form.surname, c.age, form.parish, c.phone, w, ticked, form.echis, c.idType, c.idNumber, dob = c.dob)
+                            else result = vm.repo.register(form.first, form.surname, c.age, form.parish, c.phone, w, ticked, form.echis, c.idType, c.idNumber, dob = c.dob, consentBy = vm.pins.worker?.id)
                         }
                     }
                 }, modifier = Modifier.fillMaxWidth().height(50.dp)) { Text(t(Ui.SAVE_AND_SCREEN)) }
@@ -373,7 +388,7 @@ fun EditMotherScreen(vm: AppViewModel, id: Long, onDone: () -> Unit) {
 // ---------- Mother record ----------
 
 @Composable
-fun MotherScreen(vm: AppViewModel, id: Long, onBack: () -> Unit, onCheck: () -> Unit, onReferral: (Long) -> Unit, onEdit: () -> Unit) {
+fun MotherScreen(vm: AppViewModel, id: Long, onBack: () -> Unit, onCheck: () -> Unit, onReferral: (Long) -> Unit, onEdit: () -> Unit, onProfile: () -> Unit) {
     val scope = rememberCoroutineScope()
     val mother by remember(id) { vm.repo.mother(id) }.collectAsStateWithLifecycle(null)
     val readings by remember(id) { vm.repo.readingsFor(id) }.collectAsStateWithLifecycle(emptyList())
@@ -385,12 +400,12 @@ fun MotherScreen(vm: AppViewModel, id: Long, onBack: () -> Unit, onCheck: () -> 
 
     Scaffold(topBar = { Bar(m.name, onBack, actions = { TextButton(onClick = onEdit) { Text(t(Ui.EDIT_DETAILS)) } }) }) { pad ->
         Column(Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (m.demo) Pill(t(Ui.SAMPLE_TAG), Berry, Blush)
             val stage = s.daysSinceBirth?.let { t(Ui.GAVE_BIRTH_DAYS_AGO, it) } ?: t(Ui.WEEKS_PREGNANT_N, s.gestationalWeeksNow)
             val ageText = m.dob?.let { t(Ui.BORN_SHOWN, fmtDob(it), Dob.ageOn(it, System.currentTimeMillis())) } ?: t(Ui.AGE_YEARS, m.ageYears)
-            Text("$ageText · ${m.parish} · $stage", color = InkMuted)
+            MotherHeader(vm, m, s.level, stage, ageText, onProfile)
             m.echisId?.let { Note(t(Ui.ECHIS_ID_SHOWN, it)) }
             m.phone?.let { Note(t(Ui.PHONE_SHOWN, Phone.pretty(it))) }
+            m.consentAt?.let { Note(t(Ui.CONSENT_SHOWN, fmtDate(it))) }
             val idType = m.idType?.let { n -> IdType.entries.find { it.name == n } }
             if (idType != null && idType != IdType.NONE && m.idNumber != null) Note(t(Ui.ID_SHOWN, idTypeText(idType), m.idNumber))
             else if (idType == IdType.NONE) Note(idTypeText(IdType.NONE))
@@ -513,6 +528,7 @@ fun CheckScreen(vm: AppViewModel, motherId: Long, onBack: () -> Unit, onDone: (L
     var strip by remember { mutableStateOf<StripReader.Result?>(null) }
     var symptoms by remember { mutableStateOf(setOf<Symptom>()) }
     var saving by remember { mutableStateOf(false) }
+    var weightHalfKg by remember { mutableStateOf<Int?>(null) }
 
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()) { bmp: Bitmap? ->
         if (bmp != null) {
@@ -534,6 +550,8 @@ fun CheckScreen(vm: AppViewModel, motherId: Long, onBack: () -> Unit, onDone: (L
         if (res.values.all { it }) vm.cuff.connect()
     }
     val m = mother ?: return
+    val speak = speakFor(m)
+    val lastWeight = history.lastOrNull { it.weightKg != null }?.weightKg ?: ProfileJson.decode(m.profile).weightKg
     val postpartum = m.deliveredAt != null
     val fromCuff = measured
     val bp: Pair<Int, Int>? = if (fromCuff != null) fromCuff.systolic to fromCuff.diastolic else manual
@@ -598,15 +616,15 @@ fun CheckScreen(vm: AppViewModel, motherId: Long, onBack: () -> Unit, onDone: (L
                     }
                 }
                 2 -> {
-                    Text(t(Ui.ASK_EACH_QUESTION, vm.language.displayName))
+                    Text(t(Ui.ASK_EACH_QUESTION, speak.displayName))
                     Symptom.entries.filter { !(it.pregnancyOnly && postpartum) }.forEach { s ->
                         Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-                            val pt = vm.voice.text(Phrase.forSymptom(s), vm.language)
+                            val pt = vm.voice.text(Phrase.forSymptom(s), speak)
                             Text(pt.text)
                             if (pt.language != Language.ENGLISH) Note(s.question)
-                            if (pt.isFallback) Note(t(Ui.NOT_TRANSLATED, vm.language.displayName), Amber)
+                            if (pt.isFallback) Note(t(Ui.NOT_TRANSLATED, speak.displayName), Amber)
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                TextButton(onClick = { vm.voice.say(Phrase.forSymptom(s), vm.language) }) { Text(t(Ui.PLAY)) }
+                                TextButton(onClick = { vm.voice.say(Phrase.forSymptom(s), speak) }) { Text(t(Ui.PLAY)) }
                                 Spacer(Modifier.weight(1f))
                                 FilterChip(selected = s in symptoms, onClick = { symptoms = symptoms + s }, label = { Text(t(Ui.YES)) })
                                 FilterChip(selected = s !in symptoms, onClick = { symptoms = symptoms - s }, label = { Text(t(Ui.NO)) })
@@ -637,14 +655,24 @@ fun CheckScreen(vm: AppViewModel, motherId: Long, onBack: () -> Unit, onDone: (L
                         Text("${bp.first}/${bp.second} · ${t(Ui.URINE, reading.protein.label)}", fontSize = 28.sp, fontWeight = FontWeight.Bold)
                         LevelBanner(a.level, heading, a.reasons.map { it.text }, t(Ui.WHAT_TO_DO, action))
                         if (a.reasons.isNotEmpty() && Tr.lang != Language.ENGLISH) Note(t(Ui.REASONS_IN_ENGLISH))
-                        TellHer(vm, Phrase.forResult(a.level))
-                        if (a.level != AlertLevel.GREEN) TellHer(vm, Phrase.DANGER_SIGNS_ADVICE)
+                        TellHer(vm, Phrase.forResult(a.level), speak)
+                        if (a.level != AlertLevel.GREEN) TellHer(vm, Phrase.DANGER_SIGNS_ADVICE, speak)
+                        WheelField(
+                            t(Ui.WEIGHT_TODAY), t(Ui.HOW_HEAVY), weightHalfKg, (Body.WEIGHT_KG.first * 2)..(Body.WEIGHT_KG.last * 2),
+                            ((lastWeight ?: 60.0) * 2).toInt(), { t(Ui.KG_N, if (it % 2 == 0) (it / 2).toString() else (it / 2.0).toString()) },
+                            { weightHalfKg = it }, Modifier.fillMaxWidth(), help = t(Ui.SCALE_ONLY),
+                        )
+                        val w = weightHalfKg?.let { it / 2.0 }
+                        if (w != null && lastWeight != null && w != lastWeight) {
+                            val diff = w - lastWeight
+                            Note(t(Ui.WEIGHT_CHANGE, (if (diff > 0) "+" else "") + String.format(java.util.Locale.US, "%.1f", diff)))
+                        }
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             OutlinedButton(onClick = { step = 2 }, modifier = Modifier.weight(1f)) { Text(t(Ui.BACK)) }
                             Button(enabled = !saving, onClick = {
                                 saving = true
                                 scope.launch {
-                                    val res = vm.repo.saveCheck(motherId, reading)
+                                    val res = vm.repo.saveCheck(motherId, reading, weightHalfKg?.let { it / 2.0 })
                                     vm.syncSoon()
                                     onDone(res.referralId)
                                 }
@@ -820,14 +848,14 @@ private fun ReadinessRow(label: String, on: Boolean, onChange: (Boolean) -> Unit
 // ---------- Speaking to the mother ----------
 
 @Composable
-fun TellHer(vm: AppViewModel, phrase: Phrase) {
-    val p = vm.voice.text(phrase, vm.language)
+fun TellHer(vm: AppViewModel, phrase: Phrase, language: Language = vm.language) {
+    val p = vm.voice.text(phrase, language)
     OutlinedCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(t(Ui.TELL_HER), fontWeight = FontWeight.Bold, color = Berry)
             Text(p.text)
-            if (p.isFallback) Note(t(Ui.NOT_TRANSLATED, vm.language.displayName), Amber)
-            TextButton(onClick = { vm.voice.say(phrase, vm.language) }) { Text(t(Ui.PLAY_ALOUD)) }
+            if (p.isFallback) Note(t(Ui.NOT_TRANSLATED, language.displayName), Amber)
+            TextButton(onClick = { vm.voice.say(phrase, language) }) { Text(t(Ui.PLAY_ALOUD)) }
         }
     }
 }

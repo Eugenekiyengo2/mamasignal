@@ -24,6 +24,47 @@ const LEVELS = ['GREEN', 'YELLOW', 'RED'];
 const PROTEIN = ['NEGATIVE', 'TRACE', 'ONE_PLUS', 'TWO_PLUS', 'THREE_PLUS'];
 export const ID_TYPES = ['NATIONAL_ID', 'PASSPORT', 'REFUGEE', 'NONE'];
 const ID_FORMAT = { NATIONAL_ID: /^[A-Z]{2}[A-Z0-9]{12}$/, PASSPORT: /^[A-Z0-9]{6,12}$/, REFUGEE: /^[A-Z0-9][A-Z0-9/-]{3,23}$/ };
+// The mother's profile (build 0.7): only these keys are kept, each checked for its type and range.
+const PROFILE_ENUMS = {
+  kinRelationship: ['HUSBAND_PARTNER', 'MOTHER', 'MOTHER_IN_LAW', 'SISTER', 'FATHER', 'BROTHER', 'AUNT', 'FRIEND', 'OTHER'],
+  decisionMaker: ['HERSELF', 'HUSBAND_PARTNER', 'MOTHER_IN_LAW', 'MOTHER', 'FATHER', 'OTHER'],
+  transport: ['BODA_BODA', 'TAXI', 'AMBULANCE', 'PRIVATE_CAR', 'BICYCLE', 'WALKING'],
+  savings: ['YES', 'PARTLY', 'NO'],
+  bloodGroup: ['A_POS', 'A_NEG', 'B_POS', 'B_NEG', 'AB_POS', 'AB_NEG', 'O_POS', 'O_NEG'],
+};
+const PROFILE_SETS = {
+  pastProblems: ['PRE_ECLAMPSIA', 'STILLBIRTH', 'MISCARRIAGE', 'CAESAREAN', 'NEWBORN_DEATH', 'HEAVY_BLEEDING', 'PRETERM_BIRTH'],
+  conditions: ['HYPERTENSION', 'DIABETES', 'KIDNEY_DISEASE', 'AUTOIMMUNE', 'SICKLE_CELL', 'HEART_DISEASE', 'EPILEPSY', 'ASTHMA'],
+};
+const PROFILE_TEXT = ['kinName', 'kinPhone', 'decisionMakerName', 'decisionMakerPhone', 'landmark', 'plannedFacilityId', 'transportPhone',
+  'companionName', 'companionPhone', 'ancNumber', 'ancClinic', 'language'];
+const PROFILE_NUM = { latitude: [-90, 90], longitude: [-180, 180], locationAccuracyM: [0, 100000], gravida: [1, 20], parity: [0, 19],
+  lmp: [0, 9e15], heightCm: [120, 200], weightKg: [30, 180], muacMm: [150, 450], hbGdl: [3, 20] };
+export function cleanProfile(p) {
+  if (p == null) return null;
+  if (typeof p !== 'object' || Array.isArray(p)) throw bad('mother.profile');
+  const out = {};
+  for (const [k, v] of Object.entries(p)) {
+    if (v == null) continue;
+    if (PROFILE_TEXT.includes(k)) { if (typeof v !== 'string' || v.length > 200) throw bad(`profile.${k}`); out[k] = v; }
+    else if (k in PROFILE_ENUMS) { if (!PROFILE_ENUMS[k].includes(v)) throw bad(`profile.${k}`); out[k] = v; }
+    else if (k in PROFILE_SETS) { if (!Array.isArray(v) || !v.every((x) => PROFILE_SETS[k].includes(x))) throw bad(`profile.${k}`); out[k] = [...new Set(v)]; }
+    else if (k in PROFILE_NUM) { const [lo, hi] = PROFILE_NUM[k]; if (typeof v !== 'number' || !(v >= lo && v <= hi)) throw bad(`profile.${k}`); out[k] = v; }
+  }
+  if (out.gravida != null && out.parity != null && out.parity > out.gravida - 1) throw bad('profile.parity');
+  return out;
+}
+// What a facility needs to reach her family and find her home, taken from her profile.
+function contactFor(profileText) {
+  let p = null;
+  try { p = profileText ? JSON.parse(profileText) : null; } catch { p = null; }
+  if (!p) return {};
+  return {
+    kin: p.kinName || p.kinPhone ? { name: p.kinName ?? null, relationship: p.kinRelationship ?? null, phone: p.kinPhone ?? null } : null,
+    landmark: p.landmark ?? null,
+    location: p.latitude != null && p.longitude != null ? { lat: p.latitude, lng: p.longitude } : null,
+  };
+}
 export const OUTCOMES = ['LIVE_BIRTH_WELL', 'PRE_ECLAMPSIA_DIAGNOSED', 'ECLAMPSIA', 'STILLBIRTH', 'NEONATAL_DEATH', 'MATERNAL_DEATH', 'PREGNANCY_LOSS', 'MOVED_AWAY'];
 
 function checkMother(m) {
@@ -35,6 +76,8 @@ function checkMother(m) {
   if ((m.firstName != null && typeof m.firstName !== 'string') || (m.surname != null && typeof m.surname !== 'string')) throw bad('mother names');
   if (String(m.firstName ?? '').length > 40 || String(m.surname ?? '').length > 40) throw bad('mother names');
   if (m.idType != null && !ID_TYPES.includes(m.idType)) throw bad('mother.idType');
+  m.profile = cleanProfile(m.profile);
+  if (m.consentAt != null && !isInt(m.consentAt, 0, 9e15)) throw bad('mother.consentAt');
   if (m.dob != null && !(typeof m.dob === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(m.dob) && !Number.isNaN(Date.parse(m.dob)))) throw bad('mother.dob');
   if (m.idNumber != null && !(ID_FORMAT[m.idType]?.test(m.idNumber))) throw bad('mother.idNumber');
   if (m.outcomes != null && m.outcomes !== '' && !String(m.outcomes).split(',').every((o) => OUTCOMES.includes(o))) throw bad('mother.outcomes');
@@ -44,6 +87,7 @@ function checkReading(r) {
   if (!isInt(r.sys, 50, 300) || !isInt(r.dia, 20, 200) || r.sys <= r.dia) throw bad('reading bp');
   if (!PROTEIN.includes(r.protein) || !LEVELS.includes(r.level) || typeof r.symptoms !== 'string') throw bad('reading fields');
   if (!isInt(r.timestamp, 0, 9e15) || !isInt(r.updatedAt, 0, 9e15) || !optInt(r.ga)) throw bad('reading times');
+  if (r.weightKg != null && !(typeof r.weightKg === 'number' && r.weightKg >= 30 && r.weightKg <= 180)) throw bad('reading weight');
 }
 function checkReferral(r) {
   if (!UUID.test(r.uuid ?? '') || !UUID.test(r.motherUuid ?? '') || !UUID.test(r.readingUuid ?? '')) throw bad('referral ids');
@@ -97,26 +141,27 @@ export function applySync(db, deviceId, body, now = Date.now()) {
       const cur = db.prepare('SELECT updated_at FROM mothers WHERE uuid = ?').get(m.uuid);
       if (cur && cur.updated_at >= m.updatedAt) continue;
       db.prepare(`INSERT INTO mothers (uuid, device_id, name, age, parish, phone, ga_at_reg, registered_at, risk_factors, high_risk,
-        delivered_at, prevention_referred, aspirin, calcium, echis_id, outcomes, outcome_recorded_at, updated_at, seq, first_name, surname, id_type, id_number, dob)
-        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+        delivered_at, prevention_referred, aspirin, calcium, echis_id, outcomes, outcome_recorded_at, updated_at, seq, first_name, surname, id_type, id_number, dob, profile, consent_at)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
         ON CONFLICT(uuid) DO UPDATE SET name=excluded.name, age=excluded.age, parish=excluded.parish, phone=excluded.phone,
         ga_at_reg=excluded.ga_at_reg, risk_factors=excluded.risk_factors, high_risk=excluded.high_risk, delivered_at=excluded.delivered_at,
         prevention_referred=excluded.prevention_referred, aspirin=excluded.aspirin, calcium=excluded.calcium, echis_id=excluded.echis_id,
         outcomes=excluded.outcomes, outcome_recorded_at=excluded.outcome_recorded_at, updated_at=excluded.updated_at, seq=excluded.seq,
-        first_name=excluded.first_name, surname=excluded.surname, id_type=excluded.id_type, id_number=excluded.id_number, dob=excluded.dob`)
+        first_name=excluded.first_name, surname=excluded.surname, id_type=excluded.id_type, id_number=excluded.id_number, dob=excluded.dob, profile=excluded.profile, consent_at=excluded.consent_at`)
         .run(m.uuid, deviceId, m.name, m.age, m.parish, m.phone ?? null, m.gaAtReg, m.registeredAt, m.riskFactors, m.highRisk ? 1 : 0,
           m.deliveredAt ?? null, m.preventionReferred ? 1 : 0, m.aspirin ? 1 : 0, m.calcium ? 1 : 0, m.echisId ?? null,
           m.outcomes || null, m.outcomeRecordedAt ?? null, m.updatedAt, nextSeq(db),
-          m.firstName || null, m.surname || null, m.idType ?? null, m.idType === 'NONE' ? null : (m.idNumber ?? null), m.dob ?? null);
+          m.firstName || null, m.surname || null, m.idType ?? null, m.idType === 'NONE' ? null : (m.idNumber ?? null), m.dob ?? null,
+          m.profile ? JSON.stringify(m.profile) : null, m.consentAt ?? null);
     }
     for (const r of readings) {
       own('readings', r.uuid);
       if (!db.prepare('SELECT 1 FROM mothers WHERE uuid = ? AND device_id = ?').get(r.motherUuid, deviceId)) throw bad(`Unknown mother ${r.motherUuid}`);
       if (db.prepare('SELECT 1 FROM readings WHERE uuid = ?').get(r.uuid)) continue; // readings never change once taken
-      db.prepare(`INSERT INTO readings (uuid, mother_uuid, device_id, timestamp, ga, sys, dia, protein, symptoms, postpartum, source, level, reasons, updated_at, seq)
-        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+      db.prepare(`INSERT INTO readings (uuid, mother_uuid, device_id, timestamp, ga, sys, dia, protein, symptoms, postpartum, source, level, reasons, updated_at, seq, weight_kg)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
         .run(r.uuid, r.motherUuid, deviceId, r.timestamp, r.ga ?? null, r.sys, r.dia, r.protein, r.symptoms, r.postpartum ? 1 : 0,
-          String(r.source ?? 'MANUAL'), r.level, String(r.reasons ?? ''), r.updatedAt, nextSeq(db));
+          String(r.source ?? 'MANUAL'), r.level, String(r.reasons ?? ''), r.updatedAt, nextSeq(db), r.weightKg ?? null);
     }
     const newlyAlerted = [];
     for (const r of referrals) {
@@ -163,14 +208,14 @@ export function applySync(db, deviceId, body, now = Date.now()) {
 
 // ---------- facility ----------
 function facilityReferrals(db, facilityId) {
-  const rows = db.prepare(`SELECT r.*, m.name, m.age, m.parish, m.phone AS mother_phone, m.id_type, m.id_number, m.ga_at_reg, m.registered_at, m.delivered_at,
+  const rows = db.prepare(`SELECT r.*, m.name, m.age, m.parish, m.phone AS mother_phone, m.id_type, m.id_number, m.profile AS mother_profile, m.ga_at_reg, m.registered_at, m.delivered_at,
       d.vht_name, rd.sys, rd.dia, rd.protein, rd.symptoms, rd.reasons, rd.ga AS reading_ga, rd.postpartum
     FROM referrals r JOIN mothers m ON m.uuid = r.mother_uuid JOIN devices d ON d.id = r.device_id
     LEFT JOIN readings rd ON rd.uuid = r.reading_uuid
     WHERE r.facility_id = ? AND r.alert_sent_at IS NOT NULL AND (r.treated_at IS NULL OR r.treated_at > ?)
     ORDER BY (r.treated_at IS NOT NULL), r.alert_sent_at DESC`).all(facilityId, Date.now() - 14 * 86_400_000);
   return rows.map((r) => ({
-    ...referralOut(r), mother: { name: r.name, age: r.age, parish: r.parish, phone: r.mother_phone, idType: r.id_type ?? null, idNumber: r.id_number ?? null },
+    ...referralOut(r), mother: { name: r.name, age: r.age, parish: r.parish, phone: r.mother_phone, idType: r.id_type ?? null, idNumber: r.id_number ?? null, ...contactFor(r.mother_profile) },
     vhtName: r.vht_name, reading: { sys: r.sys, dia: r.dia, protein: r.protein, symptoms: r.symptoms, reasons: r.reasons, ga: r.reading_ga, postpartum: !!r.postpartum },
   }));
 }

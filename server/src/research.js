@@ -13,6 +13,7 @@ export const RESEARCH_COLUMNS = [
   'study_id', 'age_band', 'parish', 'ga_at_registration', 'high_risk', ...FACTORS.map((f) => `rf_${f.toLowerCase()}`),
   'prevention_referred', 'aspirin', 'calcium', 'n_readings', 'n_bluetooth_readings', 'baseline_sys', 'baseline_dia', 'max_sys', 'max_dia',
   'ga_first_yellow', 'ga_first_red', 'max_protein', 'any_danger_sign', 'n_referrals', 'minutes_alert_to_treatment', 'escalated',
+  'gravida', 'parity', 'bmi', 'muac_low', 'anaemic', 'n_past_problems', 'birth_plan_complete',
   'delivered', 'days_registration_to_delivery', 'n_postpartum_checks', 'max_postpartum_sys', ...OUTCOMES.map((o) => `out_${o.toLowerCase()}`),
 ];
 
@@ -37,6 +38,9 @@ export function researchRows(db, salt) {
     const treated = refs.filter((r) => r.alert_sent_at && r.treated_at).map((r) => Math.round((r.treated_at - r.alert_sent_at) / 60_000));
     const factors = new Set((m.risk_factors ?? '').split(',').filter(Boolean));
     const outcomes = new Set((m.outcomes ?? '').split(',').filter(Boolean));
+    let prof = {};
+    try { prof = m.profile ? JSON.parse(m.profile) : {}; } catch { prof = {}; }
+    const bmi = prof.heightCm && prof.weightKg ? Math.round(prof.weightKg / (prof.heightCm / 100) ** 2 * 10) / 10 : null;
     const maxProt = rs.reduce((x, r) => Math.max(x, PROTEIN_RANK[r.protein] ?? 0), 0);
     const row = {
       study_id: createHmac('sha256', salt).update(m.uuid).digest('hex').slice(0, 12),
@@ -50,6 +54,11 @@ export function researchRows(db, salt) {
       max_protein: Object.keys(PROTEIN_RANK)[maxProt], any_danger_sign: rs.some((r) => r.symptoms) ? 1 : 0,
       n_referrals: refs.length, minutes_alert_to_treatment: treated.length ? Math.min(...treated) : null,
       escalated: refs.some((r) => r.escalated_at) ? 1 : 0,
+      gravida: prof.gravida ?? null, parity: prof.parity ?? null, bmi,
+      muac_low: prof.muacMm != null ? (prof.muacMm < 230 ? 1 : 0) : null,
+      anaemic: prof.hbGdl != null ? (prof.hbGdl < 11 ? 1 : 0) : null,
+      n_past_problems: Array.isArray(prof.pastProblems) ? prof.pastProblems.length : null,
+      birth_plan_complete: prof.plannedFacilityId && prof.transport && prof.savings ? 1 : 0,
       delivered: m.delivered_at ? 1 : 0,
       days_registration_to_delivery: m.delivered_at ? Math.round((m.delivered_at - m.registered_at) / DAY) : null,
       n_postpartum_checks: pp.length, max_postpartum_sys: pp.length ? Math.max(...pp.map((r) => r.sys)) : null,

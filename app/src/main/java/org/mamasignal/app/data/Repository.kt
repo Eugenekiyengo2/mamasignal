@@ -2,6 +2,14 @@ package org.mamasignal.app.data
 
 import kotlinx.coroutines.flow.Flow
 import org.mamasignal.app.sms.SmsSender
+import org.mamasignal.core.Transport
+import org.mamasignal.core.Savings
+import org.mamasignal.core.Relationship
+import org.mamasignal.core.PastProblem
+import org.mamasignal.core.Language
+import org.mamasignal.core.DecisionMaker
+import org.mamasignal.core.Condition
+import org.mamasignal.core.BloodGroup
 import org.mamasignal.core.AlertEngine
 import org.mamasignal.core.AlertLevel
 import org.mamasignal.core.Assessment
@@ -9,6 +17,8 @@ import org.mamasignal.core.Outcome
 import org.mamasignal.core.Reading
 import org.mamasignal.core.Referrals
 import org.mamasignal.core.Dating
+import org.mamasignal.core.MotherProfile
+import org.mamasignal.core.ProfileRisk
 import org.mamasignal.core.Protein
 import org.mamasignal.core.ReadingSource
 import org.mamasignal.core.Symptom
@@ -41,7 +51,8 @@ class Repository(val dao: MamaDao, private val sms: SmsSender) {
     suspend fun register(
         firstName: String, surname: String, ageYears: Int, parish: String, phone: String?,
         gestationalWeeks: Int, ticked: Set<RiskFactor>, echisId: String? = null,
-        idType: IdType = IdType.NONE, idNumber: String? = null, dob: Long? = null, now: Long = System.currentTimeMillis(),
+        idType: IdType = IdType.NONE, idNumber: String? = null, dob: Long? = null,
+        consentBy: String? = null, photoConsent: Boolean = false, now: Long = System.currentTimeMillis(),
     ): Pair<Long, ScreeningResult> {
         val screening = RiskScreening.screen(ticked, ageYears)
         val first = PersonName.tidy(firstName)
@@ -49,7 +60,7 @@ class Repository(val dao: MamaDao, private val sms: SmsSender) {
         val id = dao.insertMother(
             MotherEntity(
                 name = PersonName.full(first, last), firstName = first, surname = last,
-                ageYears = ageYears, dob = dob, parish = parish.trim(), phone = phone?.trim()?.ifBlank { null },
+                ageYears = ageYears, dob = dob, consentAt = now, consentBy = consentBy, photoConsent = photoConsent, parish = parish.trim(), phone = phone?.trim()?.ifBlank { null },
                 gestationalWeeksAtRegistration = gestationalWeeks, registeredAt = now,
                 riskFactors = screening.factors.joinToString(",") { it.name }, highRisk = screening.highRisk,
                 echisId = echisId?.trim()?.ifBlank { null },
@@ -111,7 +122,7 @@ class Repository(val dao: MamaDao, private val sms: SmsSender) {
         for (x in samples) {
             val n = x.bp.size
             val registeredAt = now - (n * 21L) * day
-            val screening = RiskScreening.screen(x.factors, x.age)
+            val screening = RiskScreening.screen(x.factors + (demoProfiles[x.first]?.let { ProfileRisk.derived(it) } ?: emptySet()), x.age)
             val id = dao.insertMother(
                 MotherEntity(
                     name = PersonName.full(x.first, x.last), firstName = x.first, surname = x.last, ageYears = x.age, parish = x.parish,
@@ -121,6 +132,8 @@ class Repository(val dao: MamaDao, private val sms: SmsSender) {
                     deliveredAt = x.deliveredDaysAgo?.let { now - it * day },
                     outcomes = x.deliveredDaysAgo?.let { Outcome.encode(setOf(Outcome.LIVE_BIRTH_WELL)) },
                     outcomeRecordedAt = x.deliveredDaysAgo?.let { now - it * day },
+                    profile = demoProfiles[x.first]?.let { ProfileJson.encodeString(it) },
+                    consentAt = registeredAt, consentBy = "SAMPLE",
                     updatedAt = now, dirty = false, demo = true,
                 )
             )
@@ -154,12 +167,54 @@ class Repository(val dao: MamaDao, private val sms: SmsSender) {
         }
     }
 
+    /** Filled-in profiles for some sample mothers, so a demonstration shows every part of the profile. */
+    private val demoProfiles = mapOf(
+        "Rose" to MotherProfile(
+            kinName = "Paul Ssemanda", kinRelationship = Relationship.HUSBAND_PARTNER, kinPhone = "+256700000021",
+            decisionMaker = DecisionMaker.MOTHER_IN_LAW, decisionMakerName = "Sarah Nakimuli", decisionMakerPhone = "+256700000022",
+            landmark = "Ssi trading centre, behind St Paul church, blue door", latitude = 0.3612, longitude = 32.7531, locationAccuracyM = 8,
+            transport = Transport.BODA_BODA, transportPhone = "+256700000023", savings = Savings.PARTLY, companionName = "Ruth Nansubuga",
+            gravida = 3, parity = 2, pastProblems = setOf(PastProblem.PRE_ECLAMPSIA), pastProblemsAnswered = true,
+            heightCm = 160, weightKg = 68.5, muacMm = 245, conditions = setOf(Condition.HYPERTENSION), conditionsAnswered = true,
+            bloodGroup = BloodGroup.O_POS, hbGdl = 10.4, ancNumber = "ANC-2026-0418", ancClinic = "Mukono HC IV", language = Language.LUGANDA,
+        ),
+        "Grace" to MotherProfile(
+            kinName = "Joseph Mukasa", kinRelationship = Relationship.HUSBAND_PARTNER, kinPhone = "+256700000031", decisionMaker = DecisionMaker.HERSELF,
+            landmark = "Kituntu, next to the borehole", gravida = 2, parity = 1, pastProblemsAnswered = true,
+            heightCm = 163, weightKg = 61.0, muacMm = 262, conditionsAnswered = true, bloodGroup = BloodGroup.A_NEG, hbGdl = 11.8,
+        ),
+        "Aisha" to MotherProfile(gravida = 1, parity = 0, heightCm = 155, weightKg = 52.0, muacMm = 218, hbGdl = 9.6, language = Language.LUGANDA),
+    )
+
     suspend fun removeDemo() {
         dao.deleteDemoReferrals(); dao.deleteDemoReadings(); dao.deleteDemoMothers()
     }
 
     /** Assess a reading against her history, save it, and open a referral when the result is red. */
-    suspend fun saveCheck(motherId: Long, reading: Reading): CheckResult {
+    /**
+     * Saves her profile. Risk factors that follow from it (past pre-eclampsia, diabetes, first pregnancy, a high BMI…)
+     * are added to the ones ticked at registration and she is screened again.
+     */
+    suspend fun saveProfile(motherId: Long, profile: MotherProfile, now: Long = System.currentTimeMillis()): ScreeningResult? {
+        val m = dao.motherOnce(motherId) ?: return null
+        val screening = RiskScreening.screen(m.factors + ProfileRisk.derived(profile), m.ageYears)
+        dao.updateMother(
+            m.copy(
+                profile = ProfileJson.encodeString(profile),
+                riskFactors = screening.factors.joinToString(",") { it.name }, highRisk = screening.highRisk,
+                updatedAt = now, dirty = true,
+            )
+        )
+        return screening
+    }
+
+    /** Records (or withdraws) her agreement to a photo, and the photo file. Withdrawing deletes the photo. */
+    suspend fun setPhoto(motherId: Long, consent: Boolean, file: String?) {
+        val m = dao.motherOnce(motherId) ?: return
+        dao.updateMother(m.copy(photoConsent = consent, photoFile = if (consent) file else null))
+    }
+
+    suspend fun saveCheck(motherId: Long, reading: Reading, weightKg: Double? = null): CheckResult {
         val history = dao.readingsForOnce(motherId).map { it.toCore() }
         val assessment = AlertEngine.assess(history, reading)
         val readingId = dao.insertReading(
@@ -168,7 +223,7 @@ class Repository(val dao: MamaDao, private val sms: SmsSender) {
                 systolic = reading.systolic, diastolic = reading.diastolic, protein = reading.protein.name,
                 symptoms = reading.symptoms.joinToString(",") { it.name }, postpartum = reading.postpartum,
                 source = reading.source.name, level = assessment.level.name,
-                reasons = assessment.reasons.joinToString("\n") { it.text },
+                reasons = assessment.reasons.joinToString("\n") { it.text }, weightKg = weightKg,
             )
         )
         var referralId: Long? = null

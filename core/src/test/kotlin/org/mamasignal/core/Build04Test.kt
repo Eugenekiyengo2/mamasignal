@@ -156,3 +156,47 @@ class DobTest {
         assertEquals(null, Dob.fromIso("12/03/2004"))
     }
 }
+
+class ProfileTest {
+    private val day = 86_400_000L
+
+    @Test fun bmiBandsAndRisk() {
+        assertEquals(22.9, Body.bmi(160, 58.6))
+        assertEquals(null, Body.bmi(null, 60.0))
+        assertEquals(BmiBand.NORMAL, Body.band(22.9))
+        assertEquals(BmiBand.OBESE, Body.band(31.0))
+        assertEquals(setOf(RiskFactor.OBESITY), ProfileRisk.derived(MotherProfile(heightCm = 155, weightKg = 90.0)))
+        assertEquals(emptySet(), ProfileRisk.derived(MotherProfile(heightCm = 155, weightKg = 80.0)))
+    }
+
+    @Test fun historyAndConditionsAddTheRightRiskFactors() {
+        val p = MotherProfile(gravida = 1, pastProblems = setOf(PastProblem.PRE_ECLAMPSIA, PastProblem.CAESAREAN),
+            conditions = setOf(Condition.DIABETES, Condition.SICKLE_CELL))
+        assertEquals(setOf(RiskFactor.PREVIOUS_PRE_ECLAMPSIA, RiskFactor.DIABETES, RiskFactor.FIRST_PREGNANCY), ProfileRisk.derived(p))
+        assertTrue(RiskScreening.screen(ProfileRisk.derived(p), 24).highRisk)
+    }
+
+    @Test fun nutritionAndAnaemiaFlags() {
+        assertTrue(Body.muacLow(225)); assertFalse(Body.muacLow(230)); assertFalse(Body.muacLow(null))
+        assertTrue(Body.anaemic(10.4)); assertFalse(Body.anaemic(11.0))
+        assertTrue(Body.severelyAnaemic(6.8)); assertFalse(Body.severelyAnaemic(7.5))
+        assertTrue(BloodGroup.O_NEG.rhesusNegative); assertFalse(BloodGroup.AB_POS.rhesusNegative)
+    }
+
+    @Test fun parityAndLastPeriodAreChecked() {
+        val now = 20_000 * day
+        assertEquals(ProfileCheck.Ok, ProfileRules.check(MotherProfile(gravida = 3, parity = 2), 20, now))
+        assertEquals(ProfileCheck.ParityTooHigh, ProfileRules.check(MotherProfile(gravida = 2, parity = 2), 20, now))
+        assertEquals(ProfileCheck.Ok, ProfileRules.check(MotherProfile(lmp = now - 21 * 7 * day), 20, now))
+        assertEquals(ProfileCheck.LmpDoesNotMatchWeeks, ProfileRules.check(MotherProfile(lmp = now - 30 * 7 * day), 20, now))
+    }
+
+    @Test fun progressCountsFinishedParts() {
+        assertEquals(0, ProfileProgress.percent(MotherProfile()))
+        val half = MotherProfile(kinName = "Paul", kinPhone = "+256700000001", decisionMaker = DecisionMaker.HERSELF,
+            landmark = "Behind the church", gravida = 1, parity = 0, language = Language.LUGANDA)
+        assertEquals(57, ProfileProgress.percent(half))
+        assertEquals("RN", initials("Rose", "Namatovu", "Rose Namatovu"))
+        assertEquals("AK", initials("", "", "Aisha Kato"))
+    }
+}

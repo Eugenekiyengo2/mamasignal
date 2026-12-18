@@ -12,6 +12,7 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.mamasignal.app.data.ProfileJson
 import org.mamasignal.core.Dob
 import org.json.JSONArray
 import org.json.JSONObject
@@ -71,6 +72,8 @@ class SyncClient(private val dao: MamaDao, private val settings: SyncSettings) {
                     JSONObject().put("uuid", m.uuid).put("name", m.name).put("firstName", m.firstName).put("surname", m.surname)
                         .put("idType", m.idType ?: JSONObject.NULL).put("idNumber", m.idNumber ?: JSONObject.NULL)
                         .put("age", m.ageYears).put("dob", m.dob?.let { Dob.iso(it) } ?: JSONObject.NULL).put("parish", m.parish)
+                        .put("profile", m.profile?.let { ProfileJson.decode(it) }?.let { ProfileJson.encode(it) } ?: JSONObject.NULL)
+                        .put("consentAt", m.consentAt ?: JSONObject.NULL)
                         .put("phone", m.phone ?: JSONObject.NULL).put("gaAtReg", m.gestationalWeeksAtRegistration)
                         .put("registeredAt", m.registeredAt).put("riskFactors", m.riskFactors).put("highRisk", m.highRisk)
                         .put("deliveredAt", m.deliveredAt ?: JSONObject.NULL).put("preventionReferred", m.preventionReferred)
@@ -83,6 +86,7 @@ class SyncClient(private val dao: MamaDao, private val settings: SyncSettings) {
                     JSONObject().put("uuid", r.uuid).put("motherUuid", mu).put("timestamp", r.timestamp)
                         .put("ga", r.gestationalWeeks ?: JSONObject.NULL).put("sys", r.systolic).put("dia", r.diastolic)
                         .put("protein", r.protein).put("symptoms", r.symptoms).put("postpartum", r.postpartum)
+                        .put("weightKg", r.weightKg ?: JSONObject.NULL)
                         .put("source", r.source).put("level", r.level).put("reasons", r.reasons).put("updatedAt", r.timestamp)
                 }))
                 .put("referrals", JSONArray(referrals.mapNotNull { f ->

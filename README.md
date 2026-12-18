@@ -1,4 +1,4 @@
-# MamaSignal (pilot build 0.6)
+# MamaSignal (pilot build 0.7)
 
 Pre-eclampsia early warning and referral for village health teams in Uganda.
 
@@ -9,7 +9,20 @@ Pre-eclampsia early warning and referral for village health teams in Uganda.
 
 It is **not yet approved for use with real patients**. See "Before field use" below.
 
-## What is new in 0.6
+## What is new in 0.7
+
+| Area | What changed |
+| --- | --- |
+| Consent | Registration starts with a consent card: the health worker reads a short script and ticks that she agreed. The record shows when consent was recorded and by which health worker; the server keeps the date. |
+| Her profile | A new **Her profile** screen, opened from "Complete her profile" on her record, in seven cards that each turn green when done, with a progress ring: **Family and support** (next of kin, relationship, phone; who decides when she needs care, with their name and phone), **Home and directions** (landmark directions and a GPS point taken at her home), **Birth plan** (planned facility, transport and the driver's phone, money saved, birth companion), **Pregnancy history** (times pregnant, births before, problems in past pregnancies, last period with due date), **Body measurements** (height, weight with automatic BMI, MUAC with a below-23 cm flag), **Health and antenatal card** (long-term illnesses, blood group with a rhesus-negative note, haemoglobin with anaemia flags, ANC card number and clinic) and **Preferences** (the language her voice messages are played in). |
+| Risk from the profile | Past pre-eclampsia, chronic high blood pressure, diabetes, kidney or autoimmune disease, a first pregnancy and a BMI of 35 or more are added to her risk factors automatically; if that makes her high risk, the app says so and asks for an aspirin and calcium referral. |
+| Photo | Optional, after a separate photo consent. Stored as an encrypted file on the phone only (its own Keystore key), never synced; can be removed at any time, which deletes it. |
+| Her record | A new header card: photo or initials in a ring of her alert colour, age and stage, chips for high risk, trimester, low MUAC, anaemia and rhesus negative, buttons to call her, call her next of kin and get directions, and the profile progress. The mothers list shows each woman's initials in a ring of her alert colour. |
+| Check-ups | Optional weight at each check (with the change since the last check), and the questions and advice are played in her own language if one is set. |
+| Server and eCHIS | The profile and check-up weights sync. The facility's incoming-referral card shows her next of kin (tap to call), directions and a map link. FHIR adds next of kin (Patient.contact), address with GPS, preferred language, and Observations for height, weight, BMI, MUAC, haemoglobin, pregnancies, births, last period, due date and blood group (LOINC). The research export gains gravida, parity, BMI, MUAC low, anaemia, number of past problems and birth-plan complete, but no names, phones, places or GPS. |
+| Not collected on purpose | Religion, tribe and income (they do not change care) and HIV status (too sensitive for a village phone; the facility and eCHIS hold it). |
+
+## What was new in 0.6
 
 | Area | What changed |
 | --- | --- |
@@ -65,8 +78,8 @@ It is **not yet approved for use with real patients**. See "Before field use" be
 
 ## Tested so far
 
-- Core logic: 64 unit tests (date of birth; last-period dating, search, sample patterns; names, phone numbers, ID documents, trimesters; alert rules, screening, schedule, Bluetooth decoding, strip colour reading, PIN lockout, phrase and screen translations, outcomes).
-- Server: 26 tests (date of birth; daily backup; names and ID documents in sync and FHIR, older phones still syncing, research export without IDs; sync, ownership checks, facility confirmations reaching phones, readiness updates, district summary, FHIR export, login lockout, database upgrade from 0.2, SMS queue and retries, Africa's Talking request format, automatic escalation, research export de-identification). The facility app and district dashboard were also run in a browser with sample data.
+- Core logic: 69 unit tests (profile risk, BMI, MUAC, anaemia, parity checks; date of birth; last-period dating, search, sample patterns; names, phone numbers, ID documents, trimesters; alert rules, screening, schedule, Bluetooth decoding, strip colour reading, PIN lockout, phrase and screen translations, outcomes).
+- Server: 27 tests (profile cleaning, facility contact details, FHIR observations; date of birth; daily backup; names and ID documents in sync and FHIR, older phones still syncing, research export without IDs; sync, ownership checks, facility confirmations reaching phones, readiness updates, district summary, FHIR export, login lockout, database upgrade from 0.2, SMS queue and retries, Africa's Talking request format, automatic escalation, research export de-identification). The facility app and district dashboard were also run in a browser with sample data.
 - Android screens: written and checked for syntax; every core function and text key they use was cross-checked. **Not yet compiled**: the GitHub build compiles them.
 
 ## Build and run

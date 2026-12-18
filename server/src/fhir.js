@@ -28,15 +28,51 @@ export function fhirBundle(db, since = 0) {
   const add = (resource) => entry.push({ fullUrl: ref(resource.resourceType, resource.id), resource });
 
   for (const m of mothers) {
+    let p = {};
+    try { p = m.profile ? JSON.parse(m.profile) : {}; } catch { p = {}; }
     add({
       resourceType: 'Patient', id: m.uuid,
       identifier: [{ system: `${SYS}/mother`, value: m.uuid }, ...(m.echis_id ? [{ system: ECHIS_SYSTEM, value: m.echis_id }] : []),
         ...(m.id_number && ID_SYSTEM[m.id_type] ? [{ use: 'official', type: ID_TYPE[m.id_type], system: ID_SYSTEM[m.id_type], value: m.id_number }] : [])],
       name: [{ text: m.name, ...(m.first_name ? { given: [m.first_name] } : {}), ...(m.surname ? { family: m.surname } : {}) }], gender: 'female', ...(m.dob ? { birthDate: m.dob } : {}),
-      address: [{ text: m.parish }],
+      address: [{
+        text: [m.parish, p.landmark].filter(Boolean).join(' · '),
+        ...(p.latitude != null && p.longitude != null ? { extension: [{ url: 'http://hl7.org/fhir/StructureDefinition/geolocation',
+          extension: [{ url: 'latitude', valueDecimal: p.latitude }, { url: 'longitude', valueDecimal: p.longitude }] }] } : {}),
+      }],
+      ...(p.kinName || p.kinPhone ? { contact: [{
+        relationship: [{ coding: [{ system: 'http://terminology.hl7.org/CodeSystem/v2-0131', code: 'N', display: 'Next-of-Kin' }],
+          text: (p.kinRelationship ?? 'OTHER').toLowerCase().replace(/_/g, ' ') }],
+        ...(p.kinName ? { name: { text: p.kinName } } : {}),
+        ...(p.kinPhone ? { telecom: [{ system: 'phone', value: p.kinPhone }] } : {}),
+      }] } : {}),
+      ...(p.language ? { communication: [{ language: { coding: [{ system: 'urn:ietf:bcp:47', code: p.language }] }, preferred: true }] } : {}),
       telecom: m.phone ? [{ system: 'phone', value: m.phone }] : undefined,
       extension: [{ url: `${SYS}/fhir/high-risk-pre-eclampsia`, valueBoolean: !!m.high_risk }],
     });
+  }
+  // Profile measurements and history as Observations (LOINC), so eCHIS gets them in a standard form.
+  const LOINC = 'http://loinc.org';
+  const UCUM = 'http://unitsofmeasure.org';
+  for (const m of mothers) {
+    let p = {};
+    try { p = m.profile ? JSON.parse(m.profile) : {}; } catch { p = {}; }
+    const obs = (key, code, display, value) => add({
+      resourceType: 'Observation', id: `${m.uuid}-${key}`, status: 'final',
+      code: { coding: code ? [{ system: LOINC, code, display }] : undefined, text: display },
+      subject: { reference: ref('Patient', m.uuid) }, effectiveDateTime: iso(m.updated_at ?? m.registered_at), ...value,
+    });
+    const qty = (v, unit, ucum) => ({ valueQuantity: { value: v, unit, system: UCUM, code: ucum } });
+    if (p.heightCm != null) obs('height', '8302-2', 'Body height', qty(p.heightCm, 'cm', 'cm'));
+    if (p.weightKg != null) obs('weight', '29463-7', 'Body weight', qty(p.weightKg, 'kg', 'kg'));
+    if (p.heightCm != null && p.weightKg != null) obs('bmi', '39156-5', 'Body mass index', qty(Math.round(p.weightKg / (p.heightCm / 100) ** 2 * 10) / 10, 'kg/m2', 'kg/m2'));
+    if (p.muacMm != null) obs('muac', null, 'Mid-upper arm circumference', qty(p.muacMm / 10, 'cm', 'cm'));
+    if (p.hbGdl != null) obs('hb', '718-7', 'Hemoglobin [Mass/volume] in Blood', qty(p.hbGdl, 'g/dL', 'g/dL'));
+    if (p.gravida != null) obs('gravida', '11996-6', '[#] Pregnancies', { valueInteger: p.gravida });
+    if (p.parity != null) obs('parity', '11977-6', '[#] Parturitions', { valueInteger: p.parity });
+    if (p.lmp != null) obs('lmp', '8665-2', 'Last menstrual period start date', { valueDateTime: new Date(p.lmp).toISOString().slice(0, 10) });
+    if (p.lmp != null) obs('edd', '11778-8', 'Delivery date Estimated', { valueDateTime: new Date(p.lmp + 280 * 86_400_000).toISOString().slice(0, 10) });
+    if (p.bloodGroup) obs('blood-group', '882-1', 'ABO and Rh group [Type] in Blood', { valueString: p.bloodGroup.replace('_POS', '+').replace('_NEG', '-') });
   }
   for (const m of mothers.filter((x) => x.outcomes)) {
     add({

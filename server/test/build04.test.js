@@ -84,3 +84,28 @@ test('build 0.6: date of birth is stored, goes to FHIR as birthDate, and is neve
   assert.ok(!researchCsv(db, 'salt').includes('2004-03-12'));
   assert.throws(() => applySync(db, deviceId, { mothers: [mother(now, { dob: '12/03/2004' })], readings: [], referrals: [] }, now), /dob/);
 });
+
+test('build 0.7: profile is cleaned and stored, reaches facilities and FHIR, and only safe fields reach research', () => {
+  const { db, deviceId, now } = setup();
+  const profile = { kinName: 'Paul Ssemanda', kinRelationship: 'HUSBAND_PARTNER', kinPhone: '+256772000111', landmark: 'Behind St Paul church',
+    latitude: 0.3476, longitude: 32.5825, gravida: 3, parity: 2, pastProblems: ['PRE_ECLAMPSIA'], heightCm: 160, weightKg: 64,
+    muacMm: 225, hbGdl: 10.2, bloodGroup: 'O_POS', lmp: now - 20 * 7 * 86_400_000, unknownKey: 'dropped' };
+  const m = mother(now, { profile, consentAt: now });
+  applySync(db, deviceId, { mothers: [m], readings: [{ uuid: randomUUID(), motherUuid: m.uuid, timestamp: now, ga: 20, sys: 150, dia: 95,
+    protein: 'TWO_PLUS', symptoms: '', postpartum: false, source: 'MANUAL', level: 'RED', reasons: 'x', updatedAt: now, weightKg: 64.5 }], referrals: [] }, now);
+  const stored = JSON.parse(db.prepare('SELECT profile FROM mothers').get().profile);
+  assert.equal(stored.unknownKey, undefined);
+  assert.equal(stored.kinName, 'Paul Ssemanda');
+  assert.equal(db.prepare('SELECT weight_kg FROM readings').get().weight_kg, 64.5);
+  const bundle = fhirBundle(db);
+  const patient = bundle.entry.find((e) => e.resource.resourceType === 'Patient').resource;
+  assert.equal(patient.contact[0].telecom[0].value, '+256772000111');
+  assert.match(patient.address[0].text, /St Paul/);
+  const codes = bundle.entry.map((e) => e.resource.code?.coding?.[0]?.code).filter(Boolean);
+  for (const c of ['8302-2', '29463-7', '39156-5', '718-7', '11996-6', '11977-6', '8665-2', '11778-8', '882-1']) assert.ok(codes.includes(c), c);
+  const csv = researchCsv(db, 'salt');
+  for (const secret of ['Paul', '772000111', 'St Paul', '0.3476']) assert.ok(!csv.includes(secret), secret);
+  assert.match(csv.split('\n')[0], /gravida,parity,bmi,muac_low,anaemic/);
+  assert.throws(() => applySync(db, deviceId, { mothers: [mother(now, { profile: { gravida: 2, parity: 2 } })], readings: [], referrals: [] }, now), /parity/);
+  assert.throws(() => applySync(db, deviceId, { mothers: [mother(now, { profile: { transport: 'HELICOPTER' } })], readings: [], referrals: [] }, now), /transport/);
+});
