@@ -82,8 +82,13 @@ private fun CrashScreen(text: String, onShare: () -> Unit, onRetry: () -> Unit) 
 
 @Composable
 fun App(vm: AppViewModel) {
-    if (!vm.pins.isSetUp || !vm.signedIn) {
-        if (!vm.pins.isSetUp) SetupScreen(vm) else SignInScreen(vm)
+    // Read signedIn first, every time. Compose only redraws this screen when a value it read last time changes.
+    // Before 0.7.1 the check stopped at "not set up yet" and never read signedIn, so tapping "Save and start"
+    // saved the details but the screen never moved on until the app was reopened.
+    val signedIn = vm.signedIn
+    val setUp = vm.pins.isSetUp
+    if (!setUp || !signedIn) {
+        if (!setUp) SetupScreen(vm) else SignInScreen(vm)
         return
     }
     val nav = rememberNavController()

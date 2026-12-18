@@ -9,6 +9,13 @@ Pre-eclampsia early warning and referral for village health teams in Uganda.
 
 It is **not yet approved for use with real patients**. See "Before field use" below.
 
+## What is new in 0.7.1
+
+| Fix | What changed |
+|---|---|
+| Set-up screen | "Save and start" now opens the app straight away. Before, it saved the details but stayed on the set-up screen until the app was reopened. |
+| Build fix | Two compile errors in the 0.7 screens (a missing import and an old function name). |
+
 ## What is new in 0.7
 
 | Area | What changed |
