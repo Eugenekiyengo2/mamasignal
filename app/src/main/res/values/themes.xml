@@ -1,9 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <color name="berry">#8A1C4A</color>
     <color name="blush">#F7B3CC</color>
+    <color name="canvas">#FAF7F8</color>
     <style name="Theme.MamaSignal" parent="android:Theme.Material.Light.NoActionBar">
-        <item name="android:statusBarColor">@color/berry</item>
-        <item name="android:windowBackground">@android:color/white</item>
+        <!-- Light status bar with dark icons, matching the white top bar -->
+        <item name="android:statusBarColor">@android:color/white</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:navigationBarColor">@color/canvas</item>
+        <item name="android:windowLightNavigationBar" tools:targetApi="27">true</item>
+        <item name="android:windowBackground">@color/canvas</item>
     </style>
 </resources>

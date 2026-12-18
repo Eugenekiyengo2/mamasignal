@@ -32,7 +32,7 @@ export function fhirBundle(db, since = 0) {
       resourceType: 'Patient', id: m.uuid,
       identifier: [{ system: `${SYS}/mother`, value: m.uuid }, ...(m.echis_id ? [{ system: ECHIS_SYSTEM, value: m.echis_id }] : []),
         ...(m.id_number && ID_SYSTEM[m.id_type] ? [{ use: 'official', type: ID_TYPE[m.id_type], system: ID_SYSTEM[m.id_type], value: m.id_number }] : [])],
-      name: [{ text: m.name, ...(m.first_name ? { given: [m.first_name] } : {}), ...(m.surname ? { family: m.surname } : {}) }], gender: 'female',
+      name: [{ text: m.name, ...(m.first_name ? { given: [m.first_name] } : {}), ...(m.surname ? { family: m.surname } : {}) }], gender: 'female', ...(m.dob ? { birthDate: m.dob } : {}),
       address: [{ text: m.parish }],
       telecom: m.phone ? [{ system: 'phone', value: m.phone }] : undefined,
       extension: [{ url: `${SYS}/fhir/high-risk-pre-eclampsia`, valueBoolean: !!m.high_risk }],

@@ -13,8 +13,8 @@ android {
         applicationId = "org.mamasignal.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 5
-        versionName = "0.5.0-pilot"
+        versionCode = 6
+        versionName = "0.6.0-pilot"
     }
 
     // One fixed key for test builds, so every new build installs over the last one and keeps the phone's data.

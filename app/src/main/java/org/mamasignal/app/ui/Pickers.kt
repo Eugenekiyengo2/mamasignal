@@ -54,6 +54,19 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.ui.graphics.vector.ImageVector
+import org.mamasignal.core.Dob
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
@@ -91,33 +104,42 @@ fun NameFields(first: String, onFirst: (String) -> Unit, surname: String, onSurn
 @Composable
 fun PhoneField(label: String, country: Country, onCountry: (Country) -> Unit, number: String, onNumber: (String) -> Unit) {
     var open by remember { mutableStateOf(false) }
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
-        Box {
-            OutlinedButton(
-                onClick = { open = true },
-                contentPadding = PaddingValues(horizontal = 10.dp),
-                modifier = Modifier.padding(top = 8.dp).height(56.dp).semantics { contentDescription = "${country.label} ${country.prefix}" },
-            ) { Text("${country.flag} ${country.prefix} ▾", fontSize = 16.sp) }
-            DropdownMenu(open, { open = false }) {
-                Text(t(Ui.CHOOSE_COUNTRY), fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
-                Country.entries.forEach { c ->
-                    DropdownMenuItem(
-                        text = { Text("${c.flag}  ${c.label}  ${c.prefix}") },
-                        onClick = { onCountry(c); open = false },
-                    )
+    OutlinedTextField(
+        number, { onNumber(Phone.clean(country, it)) },
+        label = { Text(label) },
+        placeholder = { Text(country.example, color = InkMuted.copy(alpha = .6f)) },
+        supportingText = { Text(t(Ui.EXAMPLE, country.example)) },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+        // The country code sits inside the same box, as a small menu, so the two read as one field.
+        leadingIcon = {
+            Box {
+                Row(
+                    Modifier.clip(RoundedCornerShape(8.dp)).clickable { open = true }
+                        .padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp)
+                        .semantics { contentDescription = "${t(Ui.CHOOSE_COUNTRY)}: ${country.label} ${country.prefix}" },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(country.flag, fontSize = 18.sp)
+                    Text(" ${country.prefix}", style = MaterialTheme.typography.bodyLarge, color = Ink)
+                    Icon(Icons.Filled.ArrowDropDown, contentDescription = null, tint = InkMuted)
+                    Box(Modifier.padding(start = 6.dp).width(1.dp).height(24.dp).background(LineColor))
+                }
+                DropdownMenu(open, { open = false }) {
+                    Text(t(Ui.CHOOSE_COUNTRY), style = MaterialTheme.typography.labelMedium, color = InkMuted,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+                    Country.entries.forEach { c ->
+                        DropdownMenuItem(
+                            text = { Text("${c.flag}   ${c.label}") },
+                            trailingIcon = { Text(c.prefix, color = InkMuted) },
+                            onClick = { onCountry(c); open = false },
+                        )
+                    }
                 }
             }
-        }
-        OutlinedTextField(
-            number, { onNumber(Phone.clean(country, it)) },
-            label = { Text(label) },
-            placeholder = { Text(country.example) },
-            supportingText = { Text(t(Ui.EXAMPLE, country.example)) },
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-            modifier = Modifier.weight(1f),
-        )
-    }
+        },
+        modifier = Modifier.fillMaxWidth(),
+    )
 }
 
 // ---------- Number wheel ----------
@@ -183,19 +205,75 @@ fun NumberWheel(range: IntRange, value: Int, onValue: (Int) -> Unit, label: (Int
     }
 }
 
-/** Looks like a form field; tapping it opens a picker dialog. */
+/** A normal-looking text field that opens a picker when tapped, so every box on the form looks the same. */
 @Composable
-fun PickerField(label: String, shown: String?, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    Column(
-        modifier.clip(RoundedCornerShape(6.dp))
-            .border(BorderStroke(1.dp, MaterialTheme.colorScheme.outline), RoundedCornerShape(6.dp))
-            .clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 8.dp)
-            .heightIn(min = 40.dp),
-    ) {
-        Text(label, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(shown ?: t(Ui.TAP_TO_CHOOSE), fontSize = 17.sp,
-            fontWeight = if (shown != null) FontWeight.SemiBold else FontWeight.Normal,
-            color = if (shown != null) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
+fun PickerField(label: String, shown: String?, onClick: () -> Unit, modifier: Modifier = Modifier, icon: ImageVector = Icons.Filled.ArrowDropDown) {
+    Box(modifier) {
+        OutlinedTextField(
+            value = shown ?: "", onValueChange = {}, readOnly = true,
+            label = { Text(label) },
+            trailingIcon = { Icon(icon, contentDescription = null, tint = Berry) },
+            textStyle = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        // Catches the tap: a read-only field would otherwise just place a cursor.
+        Box(
+            Modifier.matchParentSize().padding(top = 8.dp).clip(MaterialTheme.shapes.extraSmall)
+                .clickable(onClickLabel = label, onClick = onClick),
+        )
+    }
+}
+
+// ---------- Date of birth ----------
+
+private val dobFormat get() = SimpleDateFormat("d MMM yyyy", Locale.getDefault()).apply { timeZone = TimeZone.getTimeZone("UTC") }
+fun fmtDob(millis: Long): String = dobFormat.format(Date(millis))
+private fun utcYear(millis: Long): Int = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply { timeInMillis = millis }.get(Calendar.YEAR)
+
+/**
+ * Her date of birth from a calendar. It opens about 24 years back; tapping the month and year at the top jumps
+ * straight to her birth year, and the pencil switches to typing the date. Only dates that make her 10 to 55 can be chosen.
+ */
+@Composable
+fun DobField(dob: Long?, onDob: (Long) -> Unit, modifier: Modifier = Modifier) {
+    var open by remember { mutableStateOf(false) }
+    val now = remember { System.currentTimeMillis() }
+    PickerField(
+        t(Ui.DATE_OF_BIRTH), dob?.let { t(Ui.DOB_SHOWN, fmtDob(it), Dob.ageOn(it, now)) }, { open = true }, modifier, Icons.Filled.DateRange,
+    )
+    if (open) {
+        val earliest = Dob.earliestAllowed(now)
+        val latest = Dob.latestAllowed(now)
+        val state = rememberDatePickerState(
+            initialSelectedDateMillis = dob,
+            initialDisplayedMonthMillis = dob ?: Dob.defaultShown(now),
+            yearRange = IntRange(utcYear(earliest), utcYear(latest)),
+            selectableDates = object : SelectableDates {
+                override fun isSelectableDate(utcTimeMillis: Long) = utcTimeMillis in earliest..latest
+                override fun isSelectableYear(year: Int) = year in utcYear(earliest)..utcYear(latest)
+            },
+        )
+        DatePickerDialog(
+            onDismissRequest = { open = false },
+            confirmButton = {
+                TextButton(enabled = state.selectedDateMillis != null, onClick = {
+                    state.selectedDateMillis?.let(onDob)
+                    open = false
+                }) { Text(t(Ui.DONE)) }
+            },
+            dismissButton = { TextButton(onClick = { open = false }) { Text(t(Ui.CANCEL)) } },
+        ) {
+            DatePicker(
+                state,
+                title = {
+                    Column(Modifier.padding(start = 24.dp, end = 16.dp, top = 20.dp)) {
+                        Text(t(Ui.DOB_PICKER_TITLE), style = MaterialTheme.typography.labelLarge, color = InkMuted)
+                        Text(t(Ui.DOB_HINT), style = MaterialTheme.typography.bodySmall, color = InkMuted)
+                    }
+                },
+                showModeToggle = true,
+            )
+        }
     }
 }
 
@@ -314,15 +392,21 @@ fun idTypeText(type: IdType) = when (type) {
     IdType.REFUGEE -> t(Ui.ID_TYPE_REFUGEE); IdType.NONE -> t(Ui.ID_TYPE_NONE)
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun IdDocumentFields(type: IdType?, onType: (IdType) -> Unit, number: String, onNumber: (String) -> Unit) {
-    Section(t(Ui.ID_DOCUMENT))
-    Column(Modifier.fillMaxWidth()) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(0.dp), modifier = Modifier.fillMaxWidth()) {
         IdType.entries.forEach { ty ->
-            Row(Modifier.fillMaxWidth().clickable { onType(ty) }.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                RadioButton(selected = type == ty, onClick = { onType(ty) })
-                Text(idTypeText(ty))
-            }
+            val on = type == ty
+            FilterChip(
+                selected = on, onClick = { onType(ty) },
+                label = { Text(idTypeText(ty), style = MaterialTheme.typography.labelLarge) },
+                leadingIcon = if (on) { { Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(18.dp)) } } else null,
+                colors = FilterChipDefaults.filterChipColors(
+                    selectedContainerColor = Blush, selectedLabelColor = Berry, selectedLeadingIconColor = Berry,
+                    labelColor = Ink,
+                ),
+            )
         }
     }
     when (type) {
@@ -333,7 +417,7 @@ fun IdDocumentFields(type: IdType?, onType: (IdType) -> Unit, number: String, on
             OutlinedTextField(
                 number, { onNumber(it.uppercase().filter { c -> c.isLetterOrDigit() || c == '-' || c == '/' || c == ' ' }.take(24)) },
                 label = { Text(label) },
-                placeholder = { Text(type.hint) },
+                placeholder = { Text(type.hint, color = InkMuted.copy(alpha = .6f)) },
                 supportingText = { Text(t(Ui.EXAMPLE, type.hint)) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, keyboardType = KeyboardType.Ascii),

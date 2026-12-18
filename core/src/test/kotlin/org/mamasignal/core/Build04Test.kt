@@ -131,3 +131,28 @@ class SamplePatternTest {
         assertEquals(AlertLevel.RED, last(listOf(118 to 76, 128 to 84, 146 to 94), Protein.ONE_PLUS))
     }
 }
+
+class DobTest {
+    private fun d(s: String) = Dob.fromIso(s)!!
+
+    @Test fun ageCountsWholeYearsAndBirthdays() {
+        assertEquals(22, Dob.ageOn(d("2004-03-12"), d("2026-12-18")))
+        assertEquals(21, Dob.ageOn(d("2004-12-19"), d("2026-12-18")))
+        assertEquals(22, Dob.ageOn(d("2004-12-18"), d("2026-12-18")))
+        assertEquals(1, Dob.ageOn(d("2024-02-29"), d("2025-03-01")))
+    }
+
+    @Test fun pickerLimitsMatchTheAgeRange() {
+        val now = d("2026-12-18") + 9 * 3_600_000
+        assertEquals("2016-12-18", Dob.iso(Dob.latestAllowed(now)))
+        assertEquals("1970-12-19", Dob.iso(Dob.earliestAllowed(now)))
+        assertEquals(AgeRange.MIN, Dob.ageOn(Dob.latestAllowed(now), now))
+        assertEquals(AgeRange.MAX, Dob.ageOn(Dob.earliestAllowed(now), now))
+        assertTrue(Dob.valid(d("2004-03-12"), now))
+        assertFalse(Dob.valid(d("2020-01-01"), now))
+        assertFalse(Dob.valid(d("1960-01-01"), now))
+        assertFalse(Dob.valid(null, now))
+        assertEquals("2002-12-18", Dob.iso(Dob.defaultShown(now)))
+        assertEquals(null, Dob.fromIso("12/03/2004"))
+    }
+}

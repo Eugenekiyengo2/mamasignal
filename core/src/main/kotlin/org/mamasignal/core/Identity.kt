@@ -226,3 +226,37 @@ object MotherSearch {
         return false
     }
 }
+
+// ---------- Date of birth ----------
+
+object Dob {
+    private val UTC = java.time.ZoneOffset.UTC
+
+    /** Whole years old on [nowMillis]. Dates are compared as calendar days in UTC, the way the date picker returns them. */
+    fun ageOn(dobMillis: Long, nowMillis: Long): Int {
+        val dob = java.time.Instant.ofEpochMilli(dobMillis).atZone(UTC).toLocalDate()
+        val now = java.time.Instant.ofEpochMilli(nowMillis).atZone(UTC).toLocalDate()
+        return java.time.Period.between(dob, now).years
+    }
+
+    /** Latest and earliest birth dates the picker allows, so that her age is within [AgeRange]. */
+    fun latestAllowed(nowMillis: Long): Long = shiftYears(nowMillis, -AgeRange.MIN)
+    fun earliestAllowed(nowMillis: Long): Long = shiftYears(nowMillis, -(AgeRange.MAX + 1)) + DAY
+
+    fun valid(dobMillis: Long?, nowMillis: Long): Boolean =
+        dobMillis != null && dobMillis in earliestAllowed(nowMillis)..latestAllowed(nowMillis)
+
+    /** Where the calendar opens when nothing is chosen yet: the same day, [AgeRange.DEFAULT] years ago. */
+    fun defaultShown(nowMillis: Long): Long = shiftYears(nowMillis, -AgeRange.DEFAULT)
+
+    /** "2004-03-12": how it is sent to the server and to FHIR. */
+    fun iso(dobMillis: Long): String = java.time.Instant.ofEpochMilli(dobMillis).atZone(UTC).toLocalDate().toString()
+
+    fun fromIso(text: String): Long? = runCatching { java.time.LocalDate.parse(text).atStartOfDay(UTC).toInstant().toEpochMilli() }.getOrNull()
+
+    private const val DAY = 24L * 60 * 60 * 1000
+    private fun shiftYears(millis: Long, years: Int): Long {
+        val d = java.time.Instant.ofEpochMilli(millis).atZone(UTC).toLocalDate().plusYears(years.toLong())
+        return d.atStartOfDay(UTC).toInstant().toEpochMilli()
+    }
+}

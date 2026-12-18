@@ -74,3 +74,13 @@ test('build 0.5: daily backup is a readable copy, written once a day, and old co
   const copy = openDb(join(dir, readdirSync(dir).sort().at(-1)));
   assert.equal(copy.prepare('SELECT first_name FROM mothers').get().first_name, 'Rose');
 });
+
+test('build 0.6: date of birth is stored, goes to FHIR as birthDate, and is never in the research export', () => {
+  const { db, deviceId, now } = setup();
+  applySync(db, deviceId, { mothers: [mother(now, { dob: '2004-03-12' })], readings: [], referrals: [] }, now);
+  assert.equal(db.prepare('SELECT dob FROM mothers').get().dob, '2004-03-12');
+  const patient = fhirBundle(db).entry.find((e) => e.resource.resourceType === 'Patient').resource;
+  assert.equal(patient.birthDate, '2004-03-12');
+  assert.ok(!researchCsv(db, 'salt').includes('2004-03-12'));
+  assert.throws(() => applySync(db, deviceId, { mothers: [mother(now, { dob: '12/03/2004' })], readings: [], referrals: [] }, now), /dob/);
+});

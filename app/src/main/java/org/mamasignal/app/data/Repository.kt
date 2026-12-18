@@ -41,7 +41,7 @@ class Repository(val dao: MamaDao, private val sms: SmsSender) {
     suspend fun register(
         firstName: String, surname: String, ageYears: Int, parish: String, phone: String?,
         gestationalWeeks: Int, ticked: Set<RiskFactor>, echisId: String? = null,
-        idType: IdType = IdType.NONE, idNumber: String? = null, now: Long = System.currentTimeMillis(),
+        idType: IdType = IdType.NONE, idNumber: String? = null, dob: Long? = null, now: Long = System.currentTimeMillis(),
     ): Pair<Long, ScreeningResult> {
         val screening = RiskScreening.screen(ticked, ageYears)
         val first = PersonName.tidy(firstName)
@@ -49,7 +49,7 @@ class Repository(val dao: MamaDao, private val sms: SmsSender) {
         val id = dao.insertMother(
             MotherEntity(
                 name = PersonName.full(first, last), firstName = first, surname = last,
-                ageYears = ageYears, parish = parish.trim(), phone = phone?.trim()?.ifBlank { null },
+                ageYears = ageYears, dob = dob, parish = parish.trim(), phone = phone?.trim()?.ifBlank { null },
                 gestationalWeeksAtRegistration = gestationalWeeks, registeredAt = now,
                 riskFactors = screening.factors.joinToString(",") { it.name }, highRisk = screening.highRisk,
                 echisId = echisId?.trim()?.ifBlank { null },
@@ -66,14 +66,14 @@ class Repository(val dao: MamaDao, private val sms: SmsSender) {
      */
     suspend fun updateDetails(
         motherId: Long, firstName: String, surname: String, ageYears: Int, weeksNow: Int?, parish: String, phone: String?,
-        echisId: String?, idType: IdType, idNumber: String?, now: Long = System.currentTimeMillis(),
+        echisId: String?, idType: IdType, idNumber: String?, dob: Long? = null, now: Long = System.currentTimeMillis(),
     ): MotherEntity? {
         val m = dao.motherOnce(motherId) ?: return null
         val first = PersonName.tidy(firstName)
         val last = PersonName.tidy(surname)
         val screening = RiskScreening.screen(m.factors, ageYears)
         val updated = m.copy(
-            name = PersonName.full(first, last), firstName = first, surname = last, ageYears = ageYears,
+            name = PersonName.full(first, last), firstName = first, surname = last, ageYears = ageYears, dob = dob,
             gestationalWeeksAtRegistration = if (weeksNow != null && m.deliveredAt == null) Dating.weeksAtRegistration(weeksNow, m.registeredAt, now) else m.gestationalWeeksAtRegistration,
             parish = parish.trim(), phone = phone?.trim()?.ifBlank { null }, echisId = echisId?.trim()?.ifBlank { null },
             idType = idType.name, idNumber = if (idType == IdType.NONE) null else idNumber?.let { IdNumber.normalise(it) }?.ifBlank { null },

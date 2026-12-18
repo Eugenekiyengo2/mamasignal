@@ -38,6 +38,8 @@ data class MotherEntity(
     val firstName: String = "",
     val surname: String = "",
     val ageYears: Int,
+    /** Date of birth as UTC midnight (what the date picker gives). Null when she does not know it: then [ageYears] was entered. */
+    val dob: Long? = null,
     val parish: String,
     val phone: String?,
     val gestationalWeeksAtRegistration: Int,
@@ -219,7 +221,7 @@ data class IdUuid(val id: Long, val uuid: String)
 
 @Database(
     entities = [MotherEntity::class, ReadingEntity::class, FacilityEntity::class, ReferralEntity::class, OutboxEntity::class],
-    version = 5,
+    version = 6,
     exportSchema = true,
 )
 abstract class MamaDatabase : RoomDatabase() {
@@ -240,7 +242,7 @@ abstract class MamaDatabase : RoomDatabase() {
             val factory = SupportOpenHelperFactory(KeyVault(context).databasePassphrase())
             return Room.databaseBuilder(context, MamaDatabase::class.java, NAME)
                 .openHelperFactory(factory)
-                .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+                .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
                 .addCallback(object : Callback() {
                     override fun onCreate(db: SupportSQLiteDatabase) {
                         // SAMPLE facilities so the app works before the first sync. The server's list replaces them.
@@ -256,6 +258,13 @@ abstract class MamaDatabase : RoomDatabase() {
         }
 
         /** Build 0.3: eCHIS client ID and pregnancy outcome. */
+        /** Build 0.6: date of birth. */
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE mothers ADD COLUMN dob INTEGER")
+            }
+        }
+
         /** Build 0.5: sample mothers for demonstrations. */
         val MIGRATION_4_5 = object : Migration(4, 5) {
             override fun migrate(db: SupportSQLiteDatabase) {

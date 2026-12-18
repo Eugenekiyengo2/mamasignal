@@ -4,6 +4,9 @@ package org.mamasignal.app.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -71,21 +74,40 @@ fun Logo(size: Int = 36) {
     }
 }
 
+/** White top bar with a hairline underneath; the home screen shows the logo, other screens a back arrow. */
 @Composable
 fun Bar(title: String, onBack: (() -> Unit)? = null, actions: @Composable () -> Unit = {}) {
-    TopAppBar(
-        title = {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (onBack == null) Logo(30)
-                Text(title, fontWeight = FontWeight.Bold)
-            }
-        },
-        navigationIcon = {
-            if (onBack != null) IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = t(Ui.BACK)) }
-        },
-        actions = { actions() },
-        colors = TopAppBarDefaults.topAppBarColors(containerColor = Blush, titleContentColor = Berry, navigationIconContentColor = Berry),
-    )
+    Column {
+        TopAppBar(
+            title = {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (onBack == null) Logo(30)
+                    Text(title, style = MaterialTheme.typography.titleLarge, color = if (onBack == null) Berry else Ink, maxLines = 1)
+                }
+            },
+            navigationIcon = {
+                if (onBack != null) IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = t(Ui.BACK)) }
+            },
+            actions = { actions() },
+            colors = TopAppBarDefaults.topAppBarColors(
+                containerColor = Color.White, titleContentColor = Ink, navigationIconContentColor = Ink, actionIconContentColor = Berry,
+            ),
+        )
+        HorizontalDivider(color = LineColor, thickness = 1.dp)
+    }
+}
+
+/** A white card with a title, grouping related fields so a long form reads as a few short steps. */
+@Composable
+fun FormCard(title: String, content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).background(Color.White)
+            .border(1.dp, LineColor, MaterialTheme.shapes.medium).padding(horizontal = 16.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(title, style = MaterialTheme.typography.titleMedium, color = Ink)
+        content()
+    }
 }
 
 @Composable

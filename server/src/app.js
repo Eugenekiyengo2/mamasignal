@@ -35,6 +35,7 @@ function checkMother(m) {
   if ((m.firstName != null && typeof m.firstName !== 'string') || (m.surname != null && typeof m.surname !== 'string')) throw bad('mother names');
   if (String(m.firstName ?? '').length > 40 || String(m.surname ?? '').length > 40) throw bad('mother names');
   if (m.idType != null && !ID_TYPES.includes(m.idType)) throw bad('mother.idType');
+  if (m.dob != null && !(typeof m.dob === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(m.dob) && !Number.isNaN(Date.parse(m.dob)))) throw bad('mother.dob');
   if (m.idNumber != null && !(ID_FORMAT[m.idType]?.test(m.idNumber))) throw bad('mother.idNumber');
   if (m.outcomes != null && m.outcomes !== '' && !String(m.outcomes).split(',').every((o) => OUTCOMES.includes(o))) throw bad('mother.outcomes');
 }
@@ -96,17 +97,17 @@ export function applySync(db, deviceId, body, now = Date.now()) {
       const cur = db.prepare('SELECT updated_at FROM mothers WHERE uuid = ?').get(m.uuid);
       if (cur && cur.updated_at >= m.updatedAt) continue;
       db.prepare(`INSERT INTO mothers (uuid, device_id, name, age, parish, phone, ga_at_reg, registered_at, risk_factors, high_risk,
-        delivered_at, prevention_referred, aspirin, calcium, echis_id, outcomes, outcome_recorded_at, updated_at, seq, first_name, surname, id_type, id_number)
-        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+        delivered_at, prevention_referred, aspirin, calcium, echis_id, outcomes, outcome_recorded_at, updated_at, seq, first_name, surname, id_type, id_number, dob)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
         ON CONFLICT(uuid) DO UPDATE SET name=excluded.name, age=excluded.age, parish=excluded.parish, phone=excluded.phone,
         ga_at_reg=excluded.ga_at_reg, risk_factors=excluded.risk_factors, high_risk=excluded.high_risk, delivered_at=excluded.delivered_at,
         prevention_referred=excluded.prevention_referred, aspirin=excluded.aspirin, calcium=excluded.calcium, echis_id=excluded.echis_id,
         outcomes=excluded.outcomes, outcome_recorded_at=excluded.outcome_recorded_at, updated_at=excluded.updated_at, seq=excluded.seq,
-        first_name=excluded.first_name, surname=excluded.surname, id_type=excluded.id_type, id_number=excluded.id_number`)
+        first_name=excluded.first_name, surname=excluded.surname, id_type=excluded.id_type, id_number=excluded.id_number, dob=excluded.dob`)
         .run(m.uuid, deviceId, m.name, m.age, m.parish, m.phone ?? null, m.gaAtReg, m.registeredAt, m.riskFactors, m.highRisk ? 1 : 0,
           m.deliveredAt ?? null, m.preventionReferred ? 1 : 0, m.aspirin ? 1 : 0, m.calcium ? 1 : 0, m.echisId ?? null,
           m.outcomes || null, m.outcomeRecordedAt ?? null, m.updatedAt, nextSeq(db),
-          m.firstName || null, m.surname || null, m.idType ?? null, m.idType === 'NONE' ? null : (m.idNumber ?? null));
+          m.firstName || null, m.surname || null, m.idType ?? null, m.idType === 'NONE' ? null : (m.idNumber ?? null), m.dob ?? null);
     }
     for (const r of readings) {
       own('readings', r.uuid);

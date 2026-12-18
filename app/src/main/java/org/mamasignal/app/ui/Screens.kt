@@ -55,6 +55,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -71,6 +72,7 @@ import org.mamasignal.app.ble.CuffState
 import org.mamasignal.app.data.ReferralStatus
 import org.mamasignal.core.AgeRange
 import org.mamasignal.core.Country
+import org.mamasignal.core.Dob
 import org.mamasignal.core.Gestation
 import org.mamasignal.core.IdCheck
 import org.mamasignal.core.IdNumber
@@ -112,10 +114,10 @@ internal fun phoneProblem(c: Country, check: PhoneCheck): String? = when (check)
 }
 
 @Composable
-internal fun Section(title: String) = Text(title, fontWeight = FontWeight.Bold, fontSize = 18.sp, modifier = Modifier.padding(top = 12.dp))
+internal fun Section(title: String) = Text(title, style = MaterialTheme.typography.titleMedium, color = Ink, modifier = Modifier.padding(top = 14.dp))
 
 @Composable
-internal fun Note(text: String, color: Color? = null) = Text(text, fontSize = 13.sp, color = color ?: muted)
+internal fun Note(text: String, color: Color? = null) = Text(text, style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp, lineHeight = 18.sp), color = color ?: InkMuted)
 
 // ---------- Setup and sign-in ----------
 
@@ -302,12 +304,19 @@ fun RegisterScreen(vm: AppViewModel, onBack: () -> Unit, onOpen: (Long) -> Unit,
                 }
             } else {
                 MotherFormFields(form)
-                Section(t(Ui.RISK_SCREENING))
-                Note(t(Ui.TICK_ALL))
-                TICKABLE.forEach { f ->
-                    Row(Modifier.fillMaxWidth().clickable { ticked = if (f in ticked) ticked - f else ticked + f }, verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(f in ticked, { on -> ticked = if (on) ticked + f else ticked - f })
-                        Text(rf(f))
+                FormCard(t(Ui.RISK_SCREENING)) {
+                    Note(t(Ui.TICK_ALL))
+                    Column {
+                        TICKABLE.forEach { f ->
+                            Row(
+                                Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small)
+                                    .clickable { ticked = if (f in ticked) ticked - f else ticked + f }.padding(vertical = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Checkbox(f in ticked, { on -> ticked = if (on) ticked + f else ticked - f })
+                                Text(rf(f), style = MaterialTheme.typography.bodyLarge)
+                            }
+                        }
                     }
                 }
                 error?.let { Text(it, color = Red) }
@@ -319,7 +328,7 @@ fun RegisterScreen(vm: AppViewModel, onBack: () -> Unit, onOpen: (Long) -> Unit,
                         if (w != null) scope.launch {
                             val twin = vm.repo.findByIdNumber(c.idType, c.idNumber)
                             if (twin != null) error = t(Ui.ID_ALREADY_REGISTERED, twin.name)
-                            else result = vm.repo.register(form.first, form.surname, c.age, form.parish, c.phone, w, ticked, form.echis, c.idType, c.idNumber)
+                            else result = vm.repo.register(form.first, form.surname, c.age, form.parish, c.phone, w, ticked, form.echis, c.idType, c.idNumber, dob = c.dob)
                         }
                     }
                 }, modifier = Modifier.fillMaxWidth().height(50.dp)) { Text(t(Ui.SAVE_AND_SCREEN)) }
@@ -351,7 +360,7 @@ fun EditMotherScreen(vm: AppViewModel, id: Long, onDone: () -> Unit) {
                         val twin = vm.repo.findByIdNumber(c.idType, c.idNumber)
                         if (twin != null && twin.id != m.id) error = t(Ui.ID_ALREADY_REGISTERED, twin.name)
                         else {
-                            vm.repo.updateDetails(m.id, form.first, form.surname, c.age, c.weeks, form.parish, c.phone, form.echis, c.idType, c.idNumber)
+                            vm.repo.updateDetails(m.id, form.first, form.surname, c.age, c.weeks, form.parish, c.phone, form.echis, c.idType, c.idNumber, dob = c.dob)
                             onDone()
                         }
                     }
@@ -378,7 +387,8 @@ fun MotherScreen(vm: AppViewModel, id: Long, onBack: () -> Unit, onCheck: () -> 
         Column(Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (m.demo) Pill(t(Ui.SAMPLE_TAG), Berry, Blush)
             val stage = s.daysSinceBirth?.let { t(Ui.GAVE_BIRTH_DAYS_AGO, it) } ?: t(Ui.WEEKS_PREGNANT_N, s.gestationalWeeksNow)
-            Text("${t(Ui.AGE_YEARS, m.ageYears)} · ${m.parish} · $stage", color = muted)
+            val ageText = m.dob?.let { t(Ui.BORN_SHOWN, fmtDob(it), Dob.ageOn(it, System.currentTimeMillis())) } ?: t(Ui.AGE_YEARS, m.ageYears)
+            Text("$ageText · ${m.parish} · $stage", color = InkMuted)
             m.echisId?.let { Note(t(Ui.ECHIS_ID_SHOWN, it)) }
             m.phone?.let { Note(t(Ui.PHONE_SHOWN, Phone.pretty(it))) }
             val idType = m.idType?.let { n -> IdType.entries.find { it.name == n } }

@@ -12,6 +12,7 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.mamasignal.core.Dob
 import org.json.JSONArray
 import org.json.JSONObject
 import org.mamasignal.app.data.FacilityEntity
@@ -69,7 +70,7 @@ class SyncClient(private val dao: MamaDao, private val settings: SyncSettings) {
                 .put("mothers", JSONArray(mothers.map { m ->
                     JSONObject().put("uuid", m.uuid).put("name", m.name).put("firstName", m.firstName).put("surname", m.surname)
                         .put("idType", m.idType ?: JSONObject.NULL).put("idNumber", m.idNumber ?: JSONObject.NULL)
-                        .put("age", m.ageYears).put("parish", m.parish)
+                        .put("age", m.ageYears).put("dob", m.dob?.let { Dob.iso(it) } ?: JSONObject.NULL).put("parish", m.parish)
                         .put("phone", m.phone ?: JSONObject.NULL).put("gaAtReg", m.gestationalWeeksAtRegistration)
                         .put("registeredAt", m.registeredAt).put("riskFactors", m.riskFactors).put("highRisk", m.highRisk)
                         .put("deliveredAt", m.deliveredAt ?: JSONObject.NULL).put("preventionReferred", m.preventionReferred)

@@ -1,4 +1,4 @@
-# MamaSignal (pilot build 0.5)
+# MamaSignal (pilot build 0.6)
 
 Pre-eclampsia early warning and referral for village health teams in Uganda.
 
@@ -9,7 +9,15 @@ Pre-eclampsia early warning and referral for village health teams in Uganda.
 
 It is **not yet approved for use with real patients**. See "Before field use" below.
 
-## What is new in 0.5
+## What is new in 0.6
+
+| Area | What changed |
+| --- | --- |
+| Date of birth | Registration and Edit details ask for her **date of birth** on a calendar instead of her age. The calendar opens about 24 years back; tapping the month and year jumps to her birth year, and the pencil lets you type the date. Only dates that make her 10 to 55 can be picked, and her age is worked out and shown ("12 Mar 2004 · 22 years"). If she does not know it, **She doesn't know her date of birth** switches to the age wheel. Date of birth syncs to the server and goes to FHIR as `birthDate`; it is never in the research export. |
+| Fonts | The app now carries its own fonts (Inter for reading, DM Sans for titles, both under the SIL Open Font License). It looks the same on every phone, even phones set to handwriting-style fonts. |
+| Look | White top bar with a fine line under it and dark status-bar icons; soft off-white background; the registration and edit forms are grouped into four titled cards (About her, Pregnancy, Where to find her, Identity) plus Risk screening; every box has the same rounded shape, including the date and weeks pickers; the country code sits inside the phone box; ID type is chosen with tap-chips instead of a long radio list. |
+
+## What was new in 0.5
 
 | Area | What changed |
 | --- | --- |
@@ -57,8 +65,8 @@ It is **not yet approved for use with real patients**. See "Before field use" be
 
 ## Tested so far
 
-- Core logic: 62 unit tests (last-period dating, search, sample patterns; names, phone numbers, ID documents, trimesters; alert rules, screening, schedule, Bluetooth decoding, strip colour reading, PIN lockout, phrase and screen translations, outcomes).
-- Server: 25 tests (daily backup; names and ID documents in sync and FHIR, older phones still syncing, research export without IDs; sync, ownership checks, facility confirmations reaching phones, readiness updates, district summary, FHIR export, login lockout, database upgrade from 0.2, SMS queue and retries, Africa's Talking request format, automatic escalation, research export de-identification). The facility app and district dashboard were also run in a browser with sample data.
+- Core logic: 64 unit tests (date of birth; last-period dating, search, sample patterns; names, phone numbers, ID documents, trimesters; alert rules, screening, schedule, Bluetooth decoding, strip colour reading, PIN lockout, phrase and screen translations, outcomes).
+- Server: 26 tests (date of birth; daily backup; names and ID documents in sync and FHIR, older phones still syncing, research export without IDs; sync, ownership checks, facility confirmations reaching phones, readiness updates, district summary, FHIR export, login lockout, database upgrade from 0.2, SMS queue and retries, Africa's Talking request format, automatic escalation, research export de-identification). The facility app and district dashboard were also run in a browser with sample data.
 - Android screens: written and checked for syntax; every core function and text key they use was cross-checked. **Not yet compiled**: the GitHub build compiles them.
 
 ## Build and run

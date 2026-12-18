@@ -79,18 +79,6 @@ private fun CrashScreen(text: String, onShare: () -> Unit, onRetry: () -> Unit) 
     }
 }
 
-@Composable
-fun MamaTheme(content: @Composable () -> Unit) {
-    MaterialTheme(
-        colorScheme = lightColorScheme(
-            primary = Berry, onPrimary = Color.White,
-            primaryContainer = Blush, onPrimaryContainer = Berry,
-            secondary = Berry, secondaryContainer = Blush, onSecondaryContainer = Berry,
-            background = Color.White, surface = Color.White,
-        ),
-        content = content,
-    )
-}
 
 @Composable
 fun App(vm: AppViewModel) {
