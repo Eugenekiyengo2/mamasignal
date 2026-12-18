@@ -420,11 +420,11 @@ fun PhotoBlock(vm: AppViewModel, m: MotherEntity) {
         }
     }
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Box(Modifier.clip(CircleShape).clickable { if (agreed) camera.launch(null) else askConsent = true }) {
+        Box(Modifier.clip(CircleShape).clickable { if (agreed) runCatching { camera.launch(null) } else askConsent = true }) {
             Avatar(photo, initials(m.firstName, m.surname, m.name), 96)
         }
         Row {
-            TextButton(onClick = { if (agreed) camera.launch(null) else askConsent = true }) { Text(if (photo == null) t(Ui.ADD_PHOTO) else t(Ui.CHANGE_PHOTO)) }
+            TextButton(onClick = { if (agreed) runCatching { camera.launch(null) } else askConsent = true }) { Text(if (photo == null) t(Ui.ADD_PHOTO) else t(Ui.CHANGE_PHOTO)) }
             if (photo != null) TextButton(onClick = {
                 vm.photos.delete(file); file = null; agreed = false
                 scope.launch { vm.repo.setPhoto(m.id, false, null) }
@@ -446,7 +446,7 @@ fun PhotoBlock(vm: AppViewModel, m: MotherEntity) {
                     }
                 }
             },
-            confirmButton = { Button(enabled = tick, onClick = { agreed = true; askConsent = false; camera.launch(null) }) { Text(t(Ui.ADD_PHOTO)) } },
+            confirmButton = { Button(enabled = tick, onClick = { agreed = true; askConsent = false; runCatching { camera.launch(null) } }) { Text(t(Ui.ADD_PHOTO)) } },
             dismissButton = { TextButton(onClick = { askConsent = false }) { Text(t(Ui.CANCEL)) } },
         )
     }

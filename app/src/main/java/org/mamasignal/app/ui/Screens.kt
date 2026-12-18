@@ -285,6 +285,7 @@ fun RegisterScreen(vm: AppViewModel, onBack: () -> Unit, onOpen: (Long) -> Unit,
     var error by remember { mutableStateOf<String?>(null) }
     var result by remember { mutableStateOf<Pair<Long, ScreeningResult>?>(null) }
     var referred by remember { mutableStateOf(false) }
+    var saving by remember { mutableStateOf(false) }
 
     Scaffold(topBar = { Bar(t(Ui.REGISTER_MOTHER), onBack) }) { pad ->
         Column(Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -336,16 +337,19 @@ fun RegisterScreen(vm: AppViewModel, onBack: () -> Unit, onOpen: (Long) -> Unit,
                     }
                 }
                 error?.let { Text(it, color = Red) }
-                Button(onClick = {
+                Button(enabled = !saving, onClick = {
                     error = if (!consent) t(Ui.CONSENT_NEEDED) else form.problem()
                     if (error == null) {
                         val c = form.checked()
                         val w = c.weeks
-                        if (w != null) scope.launch {
-                            val twin = vm.repo.findByIdNumber(c.idType, c.idNumber)
-                            if (twin != null) error = t(Ui.ID_ALREADY_REGISTERED, twin.name)
-                            else result = vm.repo.register(form.first, form.surname, c.age, form.parish, c.phone, w, ticked, form.echis, c.idType, c.idNumber, dob = c.dob, consentBy = vm.pins.worker?.id)
-                        }
+                        // One tap, one mother: the button stays off until saving has finished.
+                        if (w != null) { saving = true; scope.launch {
+                            try {
+                                val twin = vm.repo.findByIdNumber(c.idType, c.idNumber)
+                                if (twin != null) error = t(Ui.ID_ALREADY_REGISTERED, twin.name)
+                                else result = vm.repo.register(form.first, form.surname, c.age, form.parish, c.phone, w, ticked, form.echis, c.idType, c.idNumber, dob = c.dob, consentBy = vm.pins.worker?.id)
+                            } finally { saving = false }
+                        } }
                     }
                 }, modifier = Modifier.fillMaxWidth().height(50.dp)) { Text(t(Ui.SAVE_AND_SCREEN)) }
             }
@@ -591,7 +595,7 @@ fun CheckScreen(vm: AppViewModel, motherId: Long, onBack: () -> Unit, onDone: (L
                 }
                 1 -> {
                     Text(t(Ui.STRIP_INSTRUCTIONS))
-                    OutlinedButton(onClick = { camera.launch(null) }, modifier = Modifier.fillMaxWidth()) { Text(t(Ui.PHOTOGRAPH_STRIP)) }
+                    OutlinedButton(onClick = { runCatching { camera.launch(null) } }, modifier = Modifier.fillMaxWidth()) { Text(t(Ui.PHOTOGRAPH_STRIP)) }
                     Note(t(Ui.PHOTO_TIPS))
                     strip?.let { r ->
                         val (cr, cg, cb) = r.averageRgb
@@ -722,9 +726,10 @@ fun ReferralScreen(vm: AppViewModel, referralId: Long, onBack: () -> Unit) {
     val referral by remember(referralId) { vm.repo.referral(referralId) }.collectAsStateWithLifecycle(null)
     val facilities by vm.repo.facilities.collectAsStateWithLifecycle(emptyList())
     var treatOpen by remember { mutableStateOf(false) }
+    var sending by remember { mutableStateOf(false) }
     val smsLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         val w = vm.pins.worker
-        scope.launch { vm.repo.sendAlert(referralId, w?.name ?: "", w?.phone ?: ""); vm.syncSoon() }
+        scope.launch { try { vm.repo.sendAlert(referralId, w?.name ?: "", w?.phone ?: ""); vm.syncSoon() } finally { sending = false } }
     }
     val r = referral ?: return
     val mother by remember(r.motherId) { vm.repo.mother(r.motherId) }.collectAsStateWithLifecycle(null)
@@ -752,7 +757,7 @@ fun ReferralScreen(vm: AppViewModel, referralId: Long, onBack: () -> Unit) {
                         }
                     }
                 }
-                Button(enabled = r.facilityId != null, onClick = { smsLauncher.launch(Manifest.permission.SEND_SMS) }, modifier = Modifier.fillMaxWidth().height(50.dp)) { Text(t(Ui.SEND_ALERT)) }
+                Button(enabled = r.facilityId != null && !sending, onClick = { sending = true; smsLauncher.launch(Manifest.permission.SEND_SMS) }, modifier = Modifier.fillMaxWidth().height(50.dp)) { Text(t(Ui.SEND_ALERT)) }
             } else {
                 val f = facilities.find { it.id == r.facilityId }
                 Text(t(Ui.GOING_TO, f?.name ?: ""), fontWeight = FontWeight.SemiBold)
@@ -777,7 +782,7 @@ fun ReferralScreen(vm: AppViewModel, referralId: Long, onBack: () -> Unit) {
                 if (r.transportBookedAt == null) Button(onClick = { scope.launch { vm.repo.markTransport(r.id); vm.syncSoon() } }, modifier = Modifier.fillMaxWidth()) { Text(t(Ui.TRANSPORT_BOOKED)) }
                 if (r.arrivedAt == null) OutlinedButton(onClick = { scope.launch { vm.repo.markArrived(r.id); vm.syncSoon() } }, modifier = Modifier.fillMaxWidth()) { Text(t(Ui.FACILITY_CONFIRMED_ARRIVAL)) }
                 else Button(onClick = { treatOpen = true }, modifier = Modifier.fillMaxWidth()) { Text(t(Ui.FACILITY_CONFIRMED_TREATMENT)) }
-                if (r.escalatedAt == null) OutlinedButton(onClick = { scope.launch { vm.repo.escalate(r.id, vm.pins.worker?.supervisorPhone ?: ""); vm.syncSoon() } }, modifier = Modifier.fillMaxWidth()) { Text(t(Ui.ALERT_SUPERVISOR)) }
+                if (r.escalatedAt == null) OutlinedButton(enabled = !sending, onClick = { sending = true; scope.launch { try { vm.repo.escalate(r.id, vm.pins.worker?.supervisorPhone ?: ""); vm.syncSoon() } finally { sending = false } } }, modifier = Modifier.fillMaxWidth()) { Text(t(Ui.ALERT_SUPERVISOR)) }
                 Note(t(Ui.FACILITY_CONFIRMS_HELP))
             }
             r.treatment?.let { tx ->

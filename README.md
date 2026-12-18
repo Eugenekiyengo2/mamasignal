@@ -15,6 +15,8 @@ It is **not yet approved for use with real patients**. See "Before field use" be
 |---|---|
 | Set-up screen | "Save and start" now opens the app straight away. Before, it saved the details but stayed on the set-up screen until the app was reopened. |
 | Build fix | Two compile errors in the 0.7 screens (a missing import and an old function name). |
+| Double taps | "Save and screen", "Send alert to facility" and "alert my supervisor" switch off while they work, so a double tap on a slow phone can no longer register a mother twice or send the same SMS twice. |
+| Camera | "Add photo" and "Photograph the strip pad" no longer crash on a phone without a camera app. |
 
 ## What is new in 0.7
 
